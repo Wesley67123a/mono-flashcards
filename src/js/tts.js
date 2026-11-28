@@ -1,24 +1,53 @@
 /**
- * Web Speech API Text-to-Speech helper with automatic CJK / EN / JA language detection.
+ * Web Speech API Text-to-Speech helper with:
+ * - Adjustable rate (very slow 0.4x -> fast 1.6x)
+ * - Adjustable pitch (0.6 -> 1.5)
+ * - Rhythm / phrasing pauses between sentences and lines
+ * - Automatic CJK / EN / JA language detection
  */
 
 let speakingCallback = null;
+let pauseTimer = null;
+let playbackSession = 0;
 
 export function isTtsSupported() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
 /**
- * Strip lightweight markdown syntax before reading aloud.
+ * Strip lightweight markdown syntax while keeping sentence structure for rhythm pauses.
  */
 function cleanForSpeech(text) {
   return String(text || '')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
     .replace(/^\s*[-*•]\s+/gm, '')
-    .replace(/\n+/g, '。')
+    .replace(/\(\d+\)/g, '') // strip "(1)" mark annotations in DSE answers
     .trim();
+}
+
+/**
+ * Split text into rhythmic phrase segments for natural pauses.
+ */
+function splitIntoSegments(text) {
+  const normalized = cleanForSpeech(text);
+  if (!normalized) return [];
+
+  const rawLines = normalized.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const segments = [];
+
+  for (const line of rawLines) {
+    // Split on sentence-ending punctuation while keeping short chunks together
+    const parts = line
+      .split(/(?<=[。！？；?!;])\s*|(?<=\.)\s+(?=[A-Z0-9])/g)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    for (const p of parts) {
+      segments.push(p);
+    }
+  }
+  return segments;
 }
 
 /**
@@ -39,47 +68,92 @@ export function detectLanguage(text) {
 }
 
 export function stopSpeaking() {
-  if (!isTtsSupported()) return;
-  window.speechSynthesis.cancel();
+  playbackSession += 1;
+  if (pauseTimer) {
+    clearTimeout(pauseTimer);
+    pauseTimer = null;
+  }
+  if (isTtsSupported()) {
+    window.speechSynthesis.cancel();
+  }
   if (speakingCallback) {
     speakingCallback(false);
     speakingCallback = null;
   }
 }
 
-export function speakText(rawText, { lang = 'auto', rate = 1.0, onStateChange = null } = {}) {
+export function speakText(
+  rawText,
+  { lang = 'auto', rate = 0.85, pitch = 1.0, pauseMs = 380, onStateChange = null } = {}
+) {
   if (!isTtsSupported()) return false;
-  const text = cleanForSpeech(rawText);
-  if (!text) return false;
+  const segments = splitIntoSegments(rawText);
+  if (!segments.length) return false;
 
   stopSpeaking();
-
-  const utter = new SpeechSynthesisUtterance(text);
-  const resolvedLang = lang === 'auto' ? detectLanguage(text) : lang;
-  utter.lang = resolvedLang;
-  utter.rate = Math.min(2.0, Math.max(0.5, Number(rate) || 1.0));
-
-  // Prefer matching voice if browser exposes voices
-  const voices = window.speechSynthesis.getVoices();
-  if (voices && voices.length) {
-    const prefix = resolvedLang.slice(0, 2).toLowerCase();
-    const exact = voices.find((v) => v.lang.toLowerCase() === resolvedLang.toLowerCase());
-    const partial = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
-    if (exact) utter.voice = exact;
-    else if (partial) utter.voice = partial;
-  }
-
+  const sessionId = playbackSession;
   speakingCallback = onStateChange;
-  utter.onstart = () => onStateChange && onStateChange(true);
-  utter.onend = () => {
-    if (speakingCallback === onStateChange) speakingCallback = null;
-    onStateChange && onStateChange(false);
-  };
-  utter.onerror = () => {
-    if (speakingCallback === onStateChange) speakingCallback = null;
-    onStateChange && onStateChange(false);
+
+  const resolvedRate = Math.min(2.0, Math.max(0.35, Number(rate) || 0.85));
+  const resolvedPitch = Math.min(2.0, Math.max(0.5, Number(pitch) || 1.0));
+  const resolvedPause = Math.max(0, Number(pauseMs) || 0);
+  const voices = window.speechSynthesis.getVoices();
+
+  const pickVoice = (segLang) => {
+    if (!voices || !voices.length) return null;
+    const prefix = segLang.slice(0, 2).toLowerCase();
+    return (
+      voices.find((v) => v.lang.toLowerCase() === segLang.toLowerCase()) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ||
+      null
+    );
   };
 
-  window.speechSynthesis.speak(utter);
+  let idx = 0;
+  onStateChange && onStateChange(true);
+
+  const speakNext = () => {
+    if (sessionId !== playbackSession) return;
+    if (idx >= segments.length) {
+      if (speakingCallback === onStateChange) speakingCallback = null;
+      onStateChange && onStateChange(false);
+      return;
+    }
+
+    const seg = segments[idx];
+    const segLang = lang === 'auto' ? detectLanguage(seg) : lang;
+    const utter = new SpeechSynthesisUtterance(seg);
+    utter.lang = segLang;
+    utter.rate = resolvedRate;
+    utter.pitch = resolvedPitch;
+
+    const voice = pickVoice(segLang);
+    if (voice) utter.voice = voice;
+
+    utter.onend = () => {
+      if (sessionId !== playbackSession) return;
+      idx += 1;
+      if (idx >= segments.length) {
+        if (speakingCallback === onStateChange) speakingCallback = null;
+        onStateChange && onStateChange(false);
+        return;
+      }
+      if (resolvedPause > 0) {
+        pauseTimer = setTimeout(speakNext, resolvedPause);
+      } else {
+        speakNext();
+      }
+    };
+
+    utter.onerror = () => {
+      if (sessionId !== playbackSession) return;
+      if (speakingCallback === onStateChange) speakingCallback = null;
+      onStateChange && onStateChange(false);
+    };
+
+    window.speechSynthesis.speak(utter);
+  };
+
+  speakNext();
   return true;
 }

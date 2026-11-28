@@ -4,43 +4,55 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Mono Cards — 極簡單色記憶卡</title>
-  <meta name="description" content="極簡單色閃卡記憶工具，直接上傳 Markdown / CSV / JSON 卡片至 GitHub 即可隨時主動回想與間隔重複複習。" />
+  <meta name="description" content="極簡單色閃卡記憶工具，直接上傳 Word / Markdown / CSV / JSON 卡片至 GitHub 即可隨時主動回想與間隔重複複習。" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./src/styles/main.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Top Navigation Bar -->
+    <!-- Top Navigation Bar (Clean, Unified, In-Page Controls Only) -->
     <header class="topbar" role="banner">
       <div class="topbar-inner">
         <div class="topbar-left">
-          <button id="btn-decks" class="deck-trigger" type="button" aria-label="切換卡組與同步 GitHub">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="5" width="14" height="10" rx="2"/>
-              <path d="M7 19h12a2 2 0 0 0 2-2V9"/>
+          <button id="btn-chapter-picker" class="topbar-pill hidden" type="button" aria-label="選擇章節">
+            <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
             </svg>
-            <span id="current-deck-name" class="deck-trigger-name">載入卡組中...</span>
+            <span id="chapter-picker-label" class="topbar-pill-text">全部章節</span>
             <svg class="icon icon-xs chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"/>
             </svg>
           </button>
+
+          <div class="popover-anchor">
+            <button id="btn-filter-picker" class="topbar-pill" type="button" aria-haspopup="true" aria-expanded="false" aria-label="篩選學習範圍">
+              <span id="filter-picker-label" class="topbar-pill-text">全部卡片</span>
+              <svg class="icon icon-xs chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+            <div id="popover-filter" class="inpage-popover hidden" role="menu">
+              <button class="popover-item active" data-filter="all" role="menuitem" type="button">全部卡片</button>
+              <button class="popover-item" data-filter="due" role="menuitem" type="button">今日到期</button>
+              <button class="popover-item" data-filter="unmastered" role="menuitem" type="button">未熟卡片</button>
+              <button class="popover-item" data-filter="starred" role="menuitem" type="button">僅星號卡</button>
+            </div>
+          </div>
         </div>
 
         <div class="topbar-right">
-          <div class="filter-wrapper">
-            <select id="chapter-filter" class="filter-select chapter-select hidden" aria-label="篩選章節">
-              <option value="all">全部章節</option>
-            </select>
-            <select id="study-filter" class="filter-select" aria-label="篩選學習範圍">
-              <option value="all">全部卡片</option>
-              <option value="due">今日到期</option>
-              <option value="unmastered">未熟卡片</option>
-              <option value="starred">僅星號卡</option>
-            </select>
-          </div>
+          <button id="btn-occlusion" class="icon-btn" type="button" title="答案隨機遮擋 (O)" aria-label="答案隨機遮擋" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+              <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </button>
 
           <button id="btn-shuffle" class="icon-btn" type="button" title="隨機亂序 (X)" aria-label="隨機亂序" aria-pressed="false">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -89,16 +101,16 @@
             </svg>
           </button>
 
-          <button id="btn-settings" class="icon-btn" type="button" title="設定與統計 (,)" aria-label="設定與統計">
+          <button id="btn-settings" class="icon-btn" type="button" title="設置、卡組與 GitHub (,)" aria-label="設置、卡組與 GitHub">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
           </button>
         </div>
       </div>
 
-      <!-- Sleek Progress Bar (matches reference image top strip) -->
+      <!-- Sleek Progress Bar -->
       <div class="progress-bar-row" aria-label="學習進度">
         <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track">
           <div class="progress-fill" id="progress-fill"></div>
@@ -111,7 +123,7 @@
     <main class="study-main" id="study-main">
       <!-- Active Study View -->
       <section class="study-stage" id="study-stage" aria-label="記憶卡背誦區">
-        <!-- Context Info Above Card (mirrors "1 份資料" in reference) -->
+        <!-- Context Info Above Card -->
         <div class="card-meta-bar">
           <div class="card-meta-center">
             <span class="source-chip" id="source-chip">
@@ -119,7 +131,7 @@
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                 <polyline points="14 2 14 8 20 8"/>
               </svg>
-              <span id="source-label">1 份資料</span>
+              <span id="source-label">載入中...</span>
             </span>
             <span class="meta-dot" aria-hidden="true">·</span>
             <span class="status-text" id="card-status-label">新卡片</span>
@@ -172,11 +184,15 @@
               </div>
             </div>
 
-            <!-- Back Face -->
+            <!-- Back Face (Answer Card with Optional Random Occlusion) -->
             <div class="card-face card-back">
               <div class="card-face-header">
                 <span class="face-label" id="back-side-label">答案</span>
                 <div class="card-face-actions">
+                  <div class="occlusion-bar hidden" id="occlusion-bar">
+                    <button class="card-mini-btn" id="btn-reroll-occlusion" type="button" title="重新隨機遮擋">重抽遮擋</button>
+                    <button class="card-mini-btn" id="btn-reveal-occlusion" type="button" title="顯示全部被遮擋的字詞">全部顯示</button>
+                  </div>
                   <div class="card-tags" id="back-tags"></div>
                   <button class="star-btn" id="btn-star-back" type="button" title="加入星號標記 (S)" aria-label="切換星號標記" aria-pressed="false">
                     <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -199,13 +215,13 @@
               </div>
 
               <div class="card-face-footer">
-                <span class="flip-prompt">點擊翻回問題 · 選擇下方按鈕繼續</span>
+                <span class="flip-prompt" id="back-flip-prompt">點擊翻回問題 · 選擇下方按鈕繼續</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Rating Controls (Directly mirrors "知道答案嗎？" + 不知道 / 知道) -->
+        <!-- Rating Controls -->
         <div class="rating-zone" id="rating-zone">
           <p class="rating-prompt" id="rating-prompt">知道答案嗎？</p>
 
@@ -258,6 +274,7 @@
           <span><kbd>Space</kbd> 翻卡</span>
           <span><kbd>←</kbd> 不知道</span>
           <span><kbd>→</kbd> 知道</span>
+          <span><kbd>O</kbd> 隨機遮擋</span>
           <span><kbd>R</kbd> 朗讀</span>
           <span><kbd>S</kbd> 星號</span>
           <span><kbd>Z</kbd> 復原</span>
@@ -321,61 +338,25 @@
   <!-- Backdrop Overlay -->
   <div id="overlay-backdrop" class="backdrop hidden" aria-hidden="true"></div>
 
-  <!-- Left Drawer: Decks & GitHub Sync -->
-  <aside id="drawer-decks" class="drawer drawer-left hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-decks-title">
-    <div class="drawer-header">
+  <!-- In-Page Chapter Selector Modal (replaces native OS dropdown) -->
+  <div id="modal-chapters" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-chapters-title">
+    <div class="modal-header">
       <div>
-        <h2 id="drawer-decks-title" class="drawer-title">卡組與 GitHub</h2>
-        <p class="drawer-subtitle" id="drawer-streak-label">連續學習 0 天</p>
+        <h2 id="modal-chapters-title" class="drawer-title">選擇章節</h2>
+        <p class="drawer-subtitle" id="chapters-modal-subtitle">依章節集中複習</p>
       </div>
-      <button class="icon-btn" data-close-overlay type="button" aria-label="關閉卡組面板">
+      <button class="icon-btn" data-close-overlay type="button" aria-label="關閉章節選單">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"/>
           <line x1="6" y1="6" x2="18" y2="18"/>
         </svg>
       </button>
     </div>
-
-    <div class="drawer-body">
-      <!-- GitHub Sync Box -->
-      <div class="gh-box">
-        <div class="gh-box-top">
-          <div class="gh-repo-info">
-            <svg class="icon icon-xs" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
-            </svg>
-            <span id="gh-repo-label" class="gh-repo-label">Wesley67123a/mono-flashcards</span>
-          </div>
-          <span class="gh-folder-tag" id="gh-folder-label">/decks</span>
-        </div>
-
-        <div class="gh-box-actions">
-          <button id="btn-sync-gh" class="small-btn small-btn-primary" type="button">
-            <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="23 4 23 10 17 10"/>
-              <polyline points="1 20 1 14 7 14"/>
-              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-            </svg>
-            <span>同步 GitHub</span>
-          </button>
-          <a id="link-upload-gh" class="small-btn small-btn-secondary" href="#" target="_blank" rel="noopener noreferrer">
-            <span>GitHub 上傳 ↗</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Deck Quick Actions -->
-      <div class="deck-toolbar">
-        <button id="btn-open-creator" class="small-btn small-btn-secondary flex-1" type="button">＋ 新增 / 匯入卡組</button>
-        <button id="btn-study-all-decks" class="small-btn small-btn-ghost" type="button">全部合併背</button>
-      </div>
-
-      <!-- Deck List Container -->
-      <div class="deck-list" id="deck-list" role="list"></div>
-
-      <p class="drop-hint">提示：將 <code>.docx</code> / <code>.md</code> / <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> / <code>.json</code> 上傳到 GitHub <code>decks/</code> 資料夾後按「同步 GitHub」，或直接拖曳檔案到視窗即可開始背誦。</p>
+    <div class="modal-search-bar">
+      <input type="search" id="chapter-search" class="mono-input" placeholder="搜尋章節名稱或編號..." aria-label="搜尋章節" />
     </div>
-  </aside>
+    <div class="modal-body chapter-list-body" id="chapter-list"></div>
+  </div>
 
   <!-- Right Drawer: Card Browser -->
   <aside id="drawer-browse" class="drawer drawer-right hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-browse-title">
@@ -482,7 +463,7 @@
 
       <!-- Tab 3: Format Guide -->
       <div class="tab-panel hidden" data-panel="guide">
-        <p class="guide-intro">只要把以下任一格式的檔案放進 GitHub 倉庫的 <code>decks/</code> 資料夾（支援 <code>.docx</code> Word 雙欄問答表格並自動辨識各章節標題），GitHub Actions 會自動更新索引，或直接在網頁按「同步 GitHub」立刻讀取。</p>
+        <p class="guide-intro">只要把以下任一格式的檔案放進 GitHub 倉庫的 <code>decks/</code> 資料夾（支援 <code>.docx</code> Word 雙欄問答表格並自動辨識各章節標題），GitHub Actions 會自動更新索引，或直接在設置按「同步 GitHub」立刻讀取。</p>
 
         <div class="guide-block">
           <div class="guide-block-head">
@@ -490,7 +471,7 @@
           </div>
           <pre class="code-sample">Ch. 1 章節標題
 | 問題（第一欄） | 答案 / Marking Scheme（第二欄） |
-（會自動解析所有表格並於頂部顯示章節下拉選單）</pre>
+（會自動解析所有表格並於頂部顯示章節選單）</pre>
         </div>
 
         <div class="guide-block">
@@ -507,7 +488,7 @@ T: 文法, 商務</pre>
 
         <div class="guide-block">
           <div class="guide-block-head">
-            <span>方式 2：極簡單行（<code>::</code> 或 Tab 分隔，相容 Anki / Quizlet）</span>
+            <span>方式 3：極簡單行（<code>::</code> 或 Tab 分隔，相容 Anki / Quizlet）</span>
             <button class="copy-sample-btn" data-sample="line" type="button">複製範例</button>
           </div>
           <pre class="code-sample">eligible :: 有資格的、符合條件的
@@ -517,7 +498,7 @@ mitigate :: 減輕、緩和</pre>
 
         <div class="guide-block">
           <div class="guide-block-head">
-            <span>方式 3：CSV / Excel 匯出（<code>.csv</code>）</span>
+            <span>方式 4：CSV / Excel 匯出（<code>.csv</code>）</span>
             <button class="copy-sample-btn" data-sample="csv" type="button">複製範例</button>
           </div>
           <pre class="code-sample">front,back,hint,tags
@@ -532,11 +513,14 @@ Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學�
     </div>
   </div>
 
-  <!-- Modal: Settings & Study Stats -->
+  <!-- Unified Modal: Settings, Decks & GitHub Sync, TTS, Stats -->
   <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title">
     <div class="modal-header">
-      <h2 id="modal-settings-title" class="drawer-title">設定與學習統計</h2>
-      <button class="icon-btn" data-close-overlay type="button" aria-label="關閉設定視窗">
+      <div>
+        <h2 id="modal-settings-title" class="drawer-title">設置與卡組管理</h2>
+        <p class="drawer-subtitle" id="settings-active-deck-sub">目前卡組：載入中...</p>
+      </div>
+      <button class="icon-btn" data-close-overlay type="button" aria-label="關閉設置視窗">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"/>
           <line x1="6" y1="6" x2="18" y2="18"/>
@@ -544,169 +528,276 @@ Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學�
       </button>
     </div>
 
+    <div class="modal-tabs" id="settings-tabs" role="tablist">
+      <button class="tab-btn active" data-stab="decks" role="tab" aria-selected="true" type="button">卡組與 GitHub</button>
+      <button class="tab-btn" data-stab="study" role="tab" aria-selected="false" type="button">背誦與語音</button>
+      <button class="tab-btn" data-stab="stats" role="tab" aria-selected="false" type="button">統計與備份</button>
+    </div>
+
     <div class="modal-body settings-body">
-      <!-- Stats & Activity -->
-      <section class="settings-section">
-        <h3 class="section-heading">學習統計（近 14 天）</h3>
-        <div class="stats-overview">
-          <div class="mini-stat">
-            <span class="mini-stat-val" id="stats-streak">0</span>
-            <span class="mini-stat-lbl">連續天數</span>
+      <!-- Tab 1: Decks & GitHub (Merged from topbar deck drawer + GitHub config) -->
+      <div class="stab-panel" data-spanel="decks">
+        <div class="gh-box">
+          <div class="gh-box-top">
+            <div class="gh-repo-info">
+              <svg class="icon icon-xs" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+              </svg>
+              <span id="gh-repo-label" class="gh-repo-label">Wesley67123a/mono-flashcards</span>
+            </div>
+            <span class="gh-folder-tag" id="gh-folder-label">/decks</span>
           </div>
-          <div class="mini-stat">
-            <span class="mini-stat-val" id="stats-today">0</span>
-            <span class="mini-stat-lbl">今日複習</span>
-          </div>
-          <div class="mini-stat">
-            <span class="mini-stat-val" id="stats-mastered">0</span>
-            <span class="mini-stat-lbl">已熟記卡片</span>
-          </div>
-          <div class="mini-stat">
-            <span class="mini-stat-val" id="stats-due">0</span>
-            <span class="mini-stat-lbl">目前到期</span>
+
+          <div class="gh-box-actions">
+            <button id="btn-sync-gh" class="small-btn small-btn-primary" type="button">
+              <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"/>
+                <polyline points="1 20 1 14 7 14"/>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+              </svg>
+              <span>同步 GitHub</span>
+            </button>
+            <a id="link-upload-gh" class="small-btn small-btn-secondary" href="#" target="_blank" rel="noopener noreferrer">
+              <span>GitHub 上傳 ↗</span>
+            </a>
           </div>
         </div>
-        <div class="activity-bars" id="activity-bars" aria-label="近 14 天複習紀錄"></div>
-      </section>
 
-      <!-- Appearance & Study Mode -->
-      <section class="settings-section">
-        <h3 class="section-heading">外觀與背誦模式</h3>
-
-        <div class="setting-row">
-          <div>
-            <div class="setting-name">單色主題</div>
-            <div class="setting-desc">純黑白灰高對比，降低視覺疲勞</div>
-          </div>
-          <select id="set-theme" class="mono-select">
-            <option value="dark">深色單色</option>
-            <option value="light">淺色單色</option>
-            <option value="system">跟隨系統</option>
-          </select>
+        <div class="deck-toolbar">
+          <button id="btn-open-creator" class="small-btn small-btn-secondary flex-1" type="button">＋ 新增 / 匯入卡組</button>
+          <button id="btn-study-all-decks" class="small-btn small-btn-ghost" type="button">全部合併背</button>
         </div>
 
-        <div class="setting-row">
-          <div>
-            <div class="setting-name">評分按鈕模式</div>
-            <div class="setting-desc">雙按鈕最簡潔，或啟用 Anki 風格 SM-2 四按鈕</div>
+        <div class="deck-list" id="deck-list" role="list"></div>
+
+        <details class="gh-advanced">
+          <summary class="gh-advanced-summary">GitHub 倉庫來源與 Token 設定</summary>
+          <div class="gh-advanced-body">
+            <div class="form-row-2">
+              <label class="field">
+                <span class="field-label">GitHub 帳號 (Owner)</span>
+                <input type="text" id="set-gh-owner" class="mono-input" placeholder="Wesley67123a" />
+              </label>
+              <label class="field">
+                <span class="field-label">倉庫名稱 (Repo)</span>
+                <input type="text" id="set-gh-repo" class="mono-input" placeholder="mono-flashcards" />
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label class="field">
+                <span class="field-label">分支 (Branch)</span>
+                <input type="text" id="set-gh-branch" class="mono-input" placeholder="main" />
+              </label>
+              <label class="field">
+                <span class="field-label">卡組資料夾</span>
+                <input type="text" id="set-gh-folder" class="mono-input" placeholder="decks" />
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-label">GitHub Token（選填，僅存於此瀏覽器，用於網頁內直接上傳到 decks/）</span>
+              <input type="password" id="set-gh-token" class="mono-input" placeholder="github_pat_..." autocomplete="off" />
+            </label>
+            <div class="modal-actions-row">
+              <button id="btn-save-gh-config" class="small-btn small-btn-primary" type="button">儲存並立即同步</button>
+            </div>
           </div>
-          <select id="set-rating-mode" class="mono-select">
-            <option value="simple">簡潔（不知道 / 知道）</option>
-            <option value="srs">SM-2（重來 / 困難 / 良好 / 簡單）</option>
-          </select>
-        </div>
+        </details>
+      </div>
 
-        <div class="setting-row">
-          <div>
-            <div class="setting-name">卡片字體大小</div>
-            <div class="setting-desc">依閱讀距離調整卡片正文比例</div>
+      <!-- Tab 2: Study & Voice (TTS Rate/Pitch/Rhythm + Occlusion + Theme) -->
+      <div class="stab-panel hidden" data-spanel="study">
+        <section class="settings-section">
+          <h3 class="section-heading">語音朗讀 (TTS) — 讀速 / 音調 / 節奏</h3>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">朗讀語言</div>
+              <div class="setting-desc">自動偵測中／英／日文，或指定語言</div>
+            </div>
+            <select id="set-speech-lang" class="mono-select">
+              <option value="auto">自動偵測</option>
+              <option value="en-US">English (US)</option>
+              <option value="zh-TW">繁體中文</option>
+              <option value="zh-HK">粵語 / 香港</option>
+              <option value="ja-JP">日本語</option>
+            </select>
           </div>
-          <select id="set-font-size" class="mono-select">
-            <option value="normal">標準</option>
-            <option value="large">偏大</option>
-            <option value="xlarge">超大</option>
-          </select>
-        </div>
 
-        <label class="setting-row toggle-row">
-          <div>
-            <div class="setting-name">不知道的卡片本輪自動重考</div>
-            <div class="setting-desc">按「不知道」後稍晚再次出現，直到答對為止</div>
+          <div class="tts-control-block">
+            <div class="setting-row">
+              <div class="setting-name">讀速：<span id="speech-rate-val">0.85x</span></div>
+              <input type="range" id="set-speech-rate" class="mono-range" min="0.4" max="1.6" step="0.05" value="0.85" />
+            </div>
+            <div class="preset-pills" id="rate-presets">
+              <button class="chip-btn" data-rate="0.45" type="button">很慢 0.45x</button>
+              <button class="chip-btn" data-rate="0.65" type="button">慢 0.65x</button>
+              <button class="chip-btn" data-rate="0.85" type="button">適中 0.85x</button>
+              <button class="chip-btn" data-rate="1.0" type="button">正常 1.0x</button>
+              <button class="chip-btn" data-rate="1.25" type="button">快 1.25x</button>
+            </div>
           </div>
-          <input type="checkbox" id="set-requeue" class="mono-toggle" />
-        </label>
 
-        <label class="setting-row toggle-row">
-          <div>
-            <div class="setting-name">顯示底部快捷鍵提示</div>
-            <div class="setting-desc">於電腦版畫面下方顯示快捷鍵說明列</div>
+          <div class="tts-control-block">
+            <div class="setting-row">
+              <div class="setting-name">音調 (Pitch)：<span id="speech-pitch-val">1.00</span></div>
+              <input type="range" id="set-speech-pitch" class="mono-range" min="0.6" max="1.5" step="0.05" value="1.0" />
+            </div>
+            <div class="preset-pills" id="pitch-presets">
+              <button class="chip-btn" data-pitch="0.8" type="button">低沉 0.8</button>
+              <button class="chip-btn" data-pitch="1.0" type="button">自然 1.0</button>
+              <button class="chip-btn" data-pitch="1.15" type="button">清晰 1.15</button>
+              <button class="chip-btn" data-pitch="1.3" type="button">明亮 1.3</button>
+            </div>
           </div>
-          <input type="checkbox" id="set-shortcuts" class="mono-toggle" />
-        </label>
-      </section>
 
-      <!-- TTS Settings -->
-      <section class="settings-section">
-        <h3 class="section-heading">語音朗讀 (TTS)</h3>
-
-        <div class="setting-row">
-          <div>
-            <div class="setting-name">朗讀語言</div>
-            <div class="setting-desc">自動偵測中／英／日文，或指定語言</div>
+          <div class="tts-control-block">
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">節奏停頓（句間呼吸感）</div>
+                <div class="setting-desc">句子與換行之間自動停頓，讓長答案更好跟讀</div>
+              </div>
+            </div>
+            <div class="preset-pills" id="pause-presets">
+              <button class="chip-btn" data-pause="0" type="button">緊湊 (0ms)</button>
+              <button class="chip-btn" data-pause="200" type="button">輕快 (200ms)</button>
+              <button class="chip-btn" data-pause="380" type="button">適中 (380ms)</button>
+              <button class="chip-btn" data-pause="750" type="button">慢節奏 (750ms)</button>
+            </div>
           </div>
-          <select id="set-speech-lang" class="mono-select">
-            <option value="auto">自動偵測</option>
-            <option value="en-US">English (US)</option>
-            <option value="zh-TW">繁體中文</option>
-            <option value="zh-HK">粵語 / 香港</option>
-            <option value="ja-JP">日本語</option>
-          </select>
-        </div>
 
-        <div class="setting-row">
-          <div>
-            <div class="setting-name">語速：<span id="speech-rate-val">1.0x</span></div>
-            <div class="setting-desc">調整朗讀速度</div>
+          <div class="modal-actions-row">
+            <button id="btn-test-tts" class="small-btn small-btn-secondary" type="button">試聽目前語音效果</button>
           </div>
-          <input type="range" id="set-speech-rate" class="mono-range" min="0.6" max="1.5" step="0.1" value="1.0" />
-        </div>
 
-        <label class="setting-row toggle-row">
-          <div>
-            <div class="setting-name">切換卡片時自動朗讀正面</div>
-          </div>
-          <input type="checkbox" id="set-auto-speak-front" class="mono-toggle" />
-        </label>
-
-        <label class="setting-row toggle-row">
-          <div>
-            <div class="setting-name">翻面時自動朗讀背面</div>
-          </div>
-          <input type="checkbox" id="set-auto-speak-back" class="mono-toggle" />
-        </label>
-      </section>
-
-      <!-- GitHub Repository Config -->
-      <section class="settings-section">
-        <h3 class="section-heading">GitHub 卡組倉庫來源</h3>
-        <div class="form-row-2">
-          <label class="field">
-            <span class="field-label">GitHub 帳號 (Owner)</span>
-            <input type="text" id="set-gh-owner" class="mono-input" placeholder="Wesley67123a" />
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">切換卡片時自動朗讀正面</div>
+            </div>
+            <input type="checkbox" id="set-auto-speak-front" class="mono-toggle" />
           </label>
-          <label class="field">
-            <span class="field-label">倉庫名稱 (Repo)</span>
-            <input type="text" id="set-gh-repo" class="mono-input" placeholder="mono-flashcards" />
-          </label>
-        </div>
-        <div class="form-row-2">
-          <label class="field">
-            <span class="field-label">分支 (Branch)</span>
-            <input type="text" id="set-gh-branch" class="mono-input" placeholder="main" />
-          </label>
-          <label class="field">
-            <span class="field-label">卡組資料夾</span>
-            <input type="text" id="set-gh-folder" class="mono-input" placeholder="decks" />
-          </label>
-        </div>
-        <label class="field">
-          <span class="field-label">GitHub Token（選填，僅存於此瀏覽器，用於網頁內直接上傳到 decks/）</span>
-          <input type="password" id="set-gh-token" class="mono-input" placeholder="github_pat_..." autocomplete="off" />
-        </label>
-        <div class="modal-actions-row">
-          <button id="btn-save-gh-config" class="small-btn small-btn-primary" type="button">儲存並立即同步</button>
-        </div>
-      </section>
 
-      <!-- Backup & Keyboard Shortcuts -->
-      <section class="settings-section">
-        <h3 class="section-heading">學習進度備份與還原</h3>
-        <div class="modal-actions-row">
-          <button id="btn-backup-export" class="small-btn small-btn-secondary" type="button">匯出進度 (.json)</button>
-          <button id="btn-backup-import" class="small-btn small-btn-secondary" type="button">匯入進度 (.json)</button>
-          <input type="file" id="backup-file-input" class="sr-only" accept=".json" />
-        </div>
-      </section>
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">翻面時自動朗讀背面</div>
+            </div>
+            <input type="checkbox" id="set-auto-speak-back" class="mono-toggle" />
+          </label>
+        </section>
+
+        <section class="settings-section">
+          <h3 class="section-heading">答案隨機遮擋 (Cloze Occlusion)</h3>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">啟用答案卡隨機遮擋</div>
+              <div class="setting-desc">翻到答案面時隨機遮住關鍵字詞，點擊空白處可單獨揭曉</div>
+            </div>
+            <input type="checkbox" id="set-occlusion" class="mono-toggle" />
+          </label>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">遮擋比例</div>
+              <div class="setting-desc">每次隨機遮蓋的關鍵詞比例</div>
+            </div>
+            <div class="preset-pills" id="occlusion-ratio-presets">
+              <button class="chip-btn" data-ratio="0.25" type="button">輕度 25%</button>
+              <button class="chip-btn" data-ratio="0.38" type="button">標準 38%</button>
+              <button class="chip-btn" data-ratio="0.55" type="button">挑戰 55%</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3 class="section-heading">外觀與背誦模式</h3>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">單色主題</div>
+              <div class="setting-desc">純黑白灰高對比，降低視覺疲勞</div>
+            </div>
+            <select id="set-theme" class="mono-select">
+              <option value="dark">深色單色</option>
+              <option value="light">淺色單色</option>
+              <option value="system">跟隨系統</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">評分按鈕模式</div>
+              <div class="setting-desc">雙按鈕最簡潔，或啟用 Anki 風格 SM-2 四按鈕</div>
+            </div>
+            <select id="set-rating-mode" class="mono-select">
+              <option value="simple">簡潔（不知道 / 知道）</option>
+              <option value="srs">SM-2（重來 / 困難 / 良好 / 簡單）</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">卡片字體大小</div>
+              <div class="setting-desc">依閱讀距離調整卡片正文比例</div>
+            </div>
+            <select id="set-font-size" class="mono-select">
+              <option value="normal">標準</option>
+              <option value="large">偏大</option>
+              <option value="xlarge">超大</option>
+            </select>
+          </div>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">不知道的卡片本輪自動重考</div>
+              <div class="setting-desc">按「不知道」後稍晚再次出現，直到答對為止</div>
+            </div>
+            <input type="checkbox" id="set-requeue" class="mono-toggle" />
+          </label>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">顯示底部快捷鍵提示</div>
+              <div class="setting-desc">於電腦版畫面下方顯示快捷鍵說明列</div>
+            </div>
+            <input type="checkbox" id="set-shortcuts" class="mono-toggle" />
+          </label>
+        </section>
+      </div>
+
+      <!-- Tab 3: Stats & Backup -->
+      <div class="stab-panel hidden" data-spanel="stats">
+        <section class="settings-section">
+          <h3 class="section-heading">學習統計（近 14 天）</h3>
+          <div class="stats-overview">
+            <div class="mini-stat">
+              <span class="mini-stat-val" id="stats-streak">0</span>
+              <span class="mini-stat-lbl">連續天數</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-val" id="stats-today">0</span>
+              <span class="mini-stat-lbl">今日複習</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-val" id="stats-mastered">0</span>
+              <span class="mini-stat-lbl">已熟記卡片</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-val" id="stats-due">0</span>
+              <span class="mini-stat-lbl">目前到期</span>
+            </div>
+          </div>
+          <div class="activity-bars" id="activity-bars" aria-label="近 14 天複習紀錄"></div>
+        </section>
+
+        <section class="settings-section">
+          <h3 class="section-heading">學習進度備份與還原</h3>
+          <div class="modal-actions-row">
+            <button id="btn-backup-export" class="small-btn small-btn-secondary" type="button">匯出進度 (.json)</button>
+            <button id="btn-backup-import" class="small-btn small-btn-secondary" type="button">匯入進度 (.json)</button>
+            <input type="file" id="backup-file-input" class="sr-only" accept=".json" />
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 
@@ -727,6 +818,7 @@ Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學�
         <div class="shortcut-item"><span>不知道 / 重來</span><span><kbd>1</kbd> 或 <kbd>←</kbd></span></div>
         <div class="shortcut-item"><span>知道 / 困難</span><span><kbd>2</kbd> 或 <kbd>→</kbd></span></div>
         <div class="shortcut-item"><span>SM-2 良好 / 簡單</span><span><kbd>3</kbd> / <kbd>4</kbd></span></div>
+        <div class="shortcut-item"><span>答案隨機遮擋</span><kbd>O</kbd></div>
         <div class="shortcut-item"><span>語音朗讀</span><kbd>R</kbd></div>
         <div class="shortcut-item"><span>切換星號標記</span><kbd>S</kbd></div>
         <div class="shortcut-item"><span>顯示提示</span><kbd>H</kbd></div>
@@ -734,9 +826,8 @@ Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學�
         <div class="shortcut-item"><span>隨機亂序</span><kbd>X</kbd></div>
         <div class="shortcut-item"><span>題目答案互換</span><kbd>V</kbd></div>
         <div class="shortcut-item"><span>開啟卡片清單</span><kbd>B</kbd></div>
-        <div class="shortcut-item"><span>開啟卡組面板</span><kbd>D</kbd></div>
+        <div class="shortcut-item"><span>開啟卡組與設置</span><span><kbd>D</kbd> 或 <kbd>,</kbd></span></div>
         <div class="shortcut-item"><span>切換深淺單色</span><kbd>T</kbd></div>
-        <div class="shortcut-item"><span>開啟設定</span><kbd>,</kbd></div>
       </div>
     </div>
   </div>

@@ -16,9 +16,13 @@ export const DEFAULT_SETTINGS = {
   requeueUnknown: true,   // re-test missed cards in the same session
   shuffle: false,
   reverseSides: false,
+  answerOcclusion: false, // random keyword occlusion on answer card
+  occlusionRatio: 0.38,   // fraction of keywords masked when occlusion is on
   autoSpeakFront: false,
   autoSpeakBack: false,
-  speechRate: 1.0,
+  speechRate: 0.85,
+  speechPitch: 1.0,
+  speechPauseMs: 380,     // rhythm pause between sentences/lines in ms
   speechLang: 'auto',     // 'auto' | 'zh-TW' | 'zh-HK' | 'en-US' | 'ja-JP'
   fontSize: 'normal',     // 'normal' | 'large' | 'xlarge'
   showShortcuts: true,

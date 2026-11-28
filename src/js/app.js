@@ -1,7 +1,11 @@
 /**
  * Mono Cards — Main Application Controller
- * Minimalist monochrome flashcard study app with GitHub decks sync,
- * active recall, SM-2 spaced repetition, TTS, keyboard shortcuts, and touch swipe.
+ * Minimalist monochrome flashcard study app with:
+ * - Native .docx / .md / .csv / .tsv / .txt / .json support
+ * - In-page chapter & study filters (no OS <select> popups)
+ * - Answer card random keyword occlusion (Cloze)
+ * - Configurable TTS speed (very slow -> fast), pitch, and rhythm pauses
+ * - Unified Settings modal merging Decks & GitHub Sync
  */
 
 import { parseDeckContent, exportDeck, isSupportedDeckFile, titleFromFilename } from './parser.js';
@@ -42,6 +46,22 @@ import {
 
 const ALL_DECKS_ID = '__ALL__';
 
+const FILTER_LABELS = {
+  all: '全部卡片',
+  due: '今日到期',
+  unmastered: '未熟卡片',
+  starred: '僅星號卡'
+};
+
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'any', 'can', 'had', 'her',
+  'was', 'one', 'our', 'out', 'has', 'have', 'been', 'were', 'they', 'this', 'that',
+  'with', 'from', 'into', 'than', 'then', 'when', 'which', 'will', 'would', 'could',
+  'should', 'their', 'there', 'these', 'those', 'such', 'each', 'more', 'most',
+  'other', 'some', 'what', 'while', 'where', 'about', 'after', 'before', 'between',
+  'during', 'under', 'over', 'also', 'thus', 'hence', 'e.g', 'etc', 'may', 'used'
+]);
+
 const SAMPLE_TEMPLATES = {
   md: `# 商務英語文法
 Q: 在商務信函中，「be eligible to...」後應接何種動詞形式？
@@ -78,6 +98,7 @@ const state = {
   studyFilter: 'all', // 'all' | 'due' | 'unmastered' | 'starred'
   browseFilter: 'all',
   browseSearch: '',
+  chapterSearch: '',
 
   // Active study session
   queue: [],            // array of { card, isRetry }
@@ -91,8 +112,13 @@ const state = {
   isAnimatingAdvance: false,
   undoStack: [],
 
-  // Overlay state
-  activeOverlay: null
+  // Answer occlusion state for current card
+  occlusionSeed: 1,
+  occlusionRevealedAll: false,
+
+  // Overlay & Settings tab state
+  activeOverlay: null,
+  settingsTab: 'decks'
 };
 
 // ============================================================================
@@ -103,10 +129,12 @@ const $ = (id) => document.getElementById(id);
 
 const els = {
   root: document.documentElement,
-  btnDecks: $('btn-decks'),
-  currentDeckName: $('current-deck-name'),
-  chapterFilter: $('chapter-filter'),
-  studyFilter: $('study-filter'),
+  btnChapterPicker: $('btn-chapter-picker'),
+  chapterPickerLabel: $('chapter-picker-label'),
+  btnFilterPicker: $('btn-filter-picker'),
+  filterPickerLabel: $('filter-picker-label'),
+  popoverFilter: $('popover-filter'),
+  btnOcclusion: $('btn-occlusion'),
   btnShuffle: $('btn-shuffle'),
   btnReverse: $('btn-reverse'),
   btnBrowse: $('btn-browse'),
@@ -134,6 +162,9 @@ const els = {
   backSideLabel: $('back-side-label'),
   frontTags: $('front-tags'),
   backTags: $('back-tags'),
+  occlusionBar: $('occlusion-bar'),
+  btnRerollOcclusion: $('btn-reroll-occlusion'),
+  btnRevealOcclusion: $('btn-reveal-occlusion'),
   btnStarFront: $('btn-star-front'),
   btnStarBack: $('btn-star-back'),
   btnTtsFront: $('btn-tts-front'),
@@ -144,6 +175,7 @@ const els = {
   btnHint: $('btn-hint'),
   cardHintText: $('card-hint-text'),
   cardBackHint: $('card-back-hint'),
+  backFlipPrompt: $('back-flip-prompt'),
 
   ratingPrompt: $('rating-prompt'),
   ratingSimple: $('rating-simple'),
@@ -173,15 +205,10 @@ const els = {
   btnEmptyAdd: $('btn-empty-add'),
 
   backdrop: $('overlay-backdrop'),
-  drawerDecks: $('drawer-decks'),
-  drawerStreakLabel: $('drawer-streak-label'),
-  ghRepoLabel: $('gh-repo-label'),
-  ghFolderLabel: $('gh-folder-label'),
-  btnSyncGh: $('btn-sync-gh'),
-  linkUploadGh: $('link-upload-gh'),
-  btnOpenCreator: $('btn-open-creator'),
-  btnStudyAllDecks: $('btn-study-all-decks'),
-  deckList: $('deck-list'),
+  modalChapters: $('modal-chapters'),
+  chaptersModalSubtitle: $('chapters-modal-subtitle'),
+  chapterSearch: $('chapter-search'),
+  chapterList: $('chapter-list'),
 
   drawerBrowse: $('drawer-browse'),
   browseSummary: $('browse-summary'),
@@ -207,6 +234,16 @@ const els = {
   guideUploadLink: $('guide-upload-link'),
 
   modalSettings: $('modal-settings'),
+  settingsActiveDeckSub: $('settings-active-deck-sub'),
+  settingsTabs: $('settings-tabs'),
+  ghRepoLabel: $('gh-repo-label'),
+  ghFolderLabel: $('gh-folder-label'),
+  btnSyncGh: $('btn-sync-gh'),
+  linkUploadGh: $('link-upload-gh'),
+  btnOpenCreator: $('btn-open-creator'),
+  btnStudyAllDecks: $('btn-study-all-decks'),
+  deckList: $('deck-list'),
+
   statsStreak: $('stats-streak'),
   statsToday: $('stats-today'),
   statsMastered: $('stats-mastered'),
@@ -215,11 +252,19 @@ const els = {
   setTheme: $('set-theme'),
   setRatingMode: $('set-rating-mode'),
   setFontSize: $('set-font-size'),
+  setOcclusion: $('set-occlusion'),
+  occlusionRatioPresets: $('occlusion-ratio-presets'),
   setRequeue: $('set-requeue'),
   setShortcuts: $('set-shortcuts'),
   setSpeechLang: $('set-speech-lang'),
   setSpeechRate: $('set-speech-rate'),
   speechRateVal: $('speech-rate-val'),
+  ratePresets: $('rate-presets'),
+  setSpeechPitch: $('set-speech-pitch'),
+  speechPitchVal: $('speech-pitch-val'),
+  pitchPresets: $('pitch-presets'),
+  pausePresets: $('pause-presets'),
+  btnTestTts: $('btn-test-tts'),
   setAutoSpeakFront: $('set-auto-speak-front'),
   setAutoSpeakBack: $('set-auto-speak-back'),
   setGhOwner: $('set-gh-owner'),
@@ -260,9 +305,13 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Render safe lightweight Markdown (inline code, bold, italic).
- */
+function renderInlineMarkdown(line) {
+  return escapeHtml(line)
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+}
+
 function renderCardMarkdown(raw) {
   return String(raw ?? '')
     .split('\n')
@@ -271,12 +320,88 @@ function renderCardMarkdown(raw) {
       if (/^\*[^*\s].*[^*]$/.test(trimmed) && !/\*[^*]+\*/.test(trimmed)) {
         return `<span class="card-citation">${escapeHtml(trimmed.slice(1).trim())}</span>`;
       }
-      return escapeHtml(line)
-        .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+      return renderInlineMarkdown(line);
     })
     .join('\n');
+}
+
+/**
+ * Deterministic pseudo-random helper for consistent per-card keyword occlusion.
+ */
+function seededFraction(seed, index) {
+  let x = (seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0;
+  x ^= x >>> 16;
+  x = Math.imul(x, 0x85ebca6b) >>> 0;
+  x ^= x >>> 13;
+  return (x >>> 0) / 4294967296;
+}
+
+/**
+ * Render answer text with random keyword occlusion (Cloze blanks).
+ * Preserves citations, mark numbers like (1), bullets, and short function words.
+ */
+function renderAnswerWithOcclusion(raw, seed, ratio, revealedAll) {
+  if (revealedAll) {
+    return renderCardMarkdown(raw);
+  }
+
+  let tokenIndex = 0;
+  const lines = String(raw ?? '').split('\n');
+
+  const occludeLine = (line) => {
+    const trimmed = line.trim();
+    if (/^\*[^*\s].*[^*]$/.test(trimmed) && !/\*[^*]+\*/.test(trimmed)) {
+      return `<span class="card-citation">${escapeHtml(trimmed.slice(1).trim())}</span>`;
+    }
+
+    // Tokenize into English words, CJK chunks, or other characters
+    const tokenRe = /([A-Za-z]+(?:[-'][A-Za-z]+)*|[\u4e00-\u9fff]{2,4})/g;
+    let lastIdx = 0;
+    let out = '';
+    let m;
+
+    // Collect candidate positions first so we guarantee at least 1 masked term if line has content
+    const candidates = [];
+    while ((m = tokenRe.exec(line)) !== null) {
+      const word = m[0];
+      const isEn = /^[A-Za-z]/.test(word);
+      const isStop = isEn && (word.length < 3 || STOP_WORDS.has(word.toLowerCase()));
+      if (!isStop) {
+        candidates.push({ start: m.index, end: m.index + word.length, word });
+      }
+    }
+
+    if (!candidates.length) {
+      return renderInlineMarkdown(line);
+    }
+
+    const maskFlags = candidates.map((_, idx) => seededFraction(seed, tokenIndex + idx) < ratio);
+    // Ensure at least one keyword is masked on substantive lines
+    if (candidates.length >= 2 && !maskFlags.some(Boolean)) {
+      const pick = Math.floor(seededFraction(seed, tokenIndex + 99) * candidates.length);
+      maskFlags[pick] = true;
+    }
+    tokenIndex += candidates.length;
+
+    candidates.forEach((cand, idx) => {
+      if (cand.start > lastIdx) {
+        out += renderInlineMarkdown(line.slice(lastIdx, cand.start));
+      }
+      if (maskFlags[idx]) {
+        out += `<span class="occlude-mask" role="button" tabindex="0" aria-label="點擊顯示被遮擋字詞">${escapeHtml(cand.word)}</span>`;
+      } else {
+        out += renderInlineMarkdown(cand.word);
+      }
+      lastIdx = cand.end;
+    });
+
+    if (lastIdx < line.length) {
+      out += renderInlineMarkdown(line.slice(lastIdx));
+    }
+    return out;
+  };
+
+  return lines.map(occludeLine).join('\n');
 }
 
 function getCardSizeClass(text) {
@@ -323,6 +448,7 @@ function getActiveDeck() {
       sourceCount: decks.length,
       format: 'ALL',
       source: 'virtual',
+      sections: [],
       cards: allCards
     };
   }
@@ -361,11 +487,12 @@ function applySettingsToUI() {
   els.root.setAttribute('data-theme', effectiveTheme);
   els.root.setAttribute('data-font', s.fontSize || 'normal');
 
-  // Theme icon reflects what clicking it switches TO
   els.iconMoon.classList.toggle('hidden', effectiveTheme === 'dark');
   els.iconSun.classList.toggle('hidden', effectiveTheme !== 'dark');
 
   // Topbar toggle states
+  els.btnOcclusion.classList.toggle('active', Boolean(s.answerOcclusion));
+  els.btnOcclusion.setAttribute('aria-pressed', String(Boolean(s.answerOcclusion)));
   els.btnShuffle.classList.toggle('active', Boolean(s.shuffle));
   els.btnShuffle.setAttribute('aria-pressed', String(Boolean(s.shuffle)));
   els.btnReverse.classList.toggle('active', Boolean(s.reverseSides));
@@ -392,11 +519,35 @@ function applySettingsToUI() {
   els.setTheme.value = s.theme;
   els.setRatingMode.value = s.ratingMode;
   els.setFontSize.value = s.fontSize;
+  els.setOcclusion.checked = Boolean(s.answerOcclusion);
   els.setRequeue.checked = Boolean(s.requeueUnknown);
   els.setShortcuts.checked = Boolean(s.showShortcuts);
   els.setSpeechLang.value = s.speechLang;
-  els.setSpeechRate.value = String(s.speechRate);
-  els.speechRateVal.textContent = `${Number(s.speechRate).toFixed(1)}x`;
+
+  const rate = Number(s.speechRate) || 0.85;
+  els.setSpeechRate.value = String(rate);
+  els.speechRateVal.textContent = `${rate.toFixed(2).replace(/0$/, '')}x`;
+  els.ratePresets.querySelectorAll('.chip-btn').forEach((btn) => {
+    btn.classList.toggle('active', Math.abs(Number(btn.dataset.rate) - rate) < 0.03);
+  });
+
+  const pitch = Number(s.speechPitch) || 1.0;
+  els.setSpeechPitch.value = String(pitch);
+  els.speechPitchVal.textContent = pitch.toFixed(2);
+  els.pitchPresets.querySelectorAll('.chip-btn').forEach((btn) => {
+    btn.classList.toggle('active', Math.abs(Number(btn.dataset.pitch) - pitch) < 0.03);
+  });
+
+  const pauseMs = Number(s.speechPauseMs ?? 380);
+  els.pausePresets.querySelectorAll('.chip-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.pause) === pauseMs);
+  });
+
+  const ratio = Number(s.occlusionRatio ?? 0.38);
+  els.occlusionRatioPresets.querySelectorAll('.chip-btn').forEach((btn) => {
+    btn.classList.toggle('active', Math.abs(Number(btn.dataset.ratio) - ratio) < 0.03);
+  });
+
   els.setAutoSpeakFront.checked = Boolean(s.autoSpeakFront);
   els.setAutoSpeakBack.checked = Boolean(s.autoSpeakBack);
 
@@ -417,34 +568,30 @@ function updateSettings(patch) {
 // Study Session Engine
 // ============================================================================
 
-function syncChapterFilterUI(deck) {
+function syncTopbarFiltersUI(deck) {
+  // Study filter label & active state
+  els.filterPickerLabel.textContent = FILTER_LABELS[state.studyFilter] || '全部卡片';
+  els.popoverFilter.querySelectorAll('.popover-item').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.filter === state.studyFilter);
+  });
+
+  // Chapter picker pill
   const sections = Array.isArray(deck?.sections) ? deck.sections : [];
   if (sections.length <= 1) {
     state.chapterFilter = 'all';
-    els.chapterFilter.classList.add('hidden');
-    els.chapterFilter.innerHTML = '<option value="all">全部章節</option>';
+    els.btnChapterPicker.classList.add('hidden');
     return;
-  }
-
-  // Count cards per chapter
-  const counts = new Map();
-  for (const c of deck.cards) {
-    if (c.section) counts.set(c.section, (counts.get(c.section) || 0) + 1);
   }
 
   if (state.chapterFilter !== 'all' && !sections.includes(state.chapterFilter)) {
     state.chapterFilter = 'all';
   }
 
-  els.chapterFilter.innerHTML = [
-    `<option value="all">全部章節 (${deck.cards.length})</option>`,
-    ...sections.map((sec) => {
-      const cnt = counts.get(sec) || 0;
-      return `<option value="${escapeHtml(sec)}">${escapeHtml(sec)} (${cnt})</option>`;
-    })
-  ].join('');
-  els.chapterFilter.value = state.chapterFilter;
-  els.chapterFilter.classList.remove('hidden');
+  els.chapterPickerLabel.textContent =
+    state.chapterFilter === 'all'
+      ? `全部章節 (${deck.cards.length})`
+      : state.chapterFilter;
+  els.btnChapterPicker.classList.remove('hidden');
 }
 
 function filterCards(cards, filterMode, chapterMode = 'all') {
@@ -463,9 +610,9 @@ function startSession({ customCards = null, forceShuffle = null } = {}) {
   stopSpeaking();
   const deck = getActiveDeck();
   if (!deck) {
-    els.currentDeckName.textContent = '尚無卡組';
-    els.chapterFilter.classList.add('hidden');
-    renderEmptyState('尚無記憶卡', '點擊「新增或上傳卡組」，或在 GitHub 倉庫的 decks/ 資料夾加入 .docx / .md / .csv / .json 檔案。', false);
+    els.btnChapterPicker.classList.add('hidden');
+    els.settingsActiveDeckSub.textContent = '目前尚無卡組';
+    renderEmptyState('尚無記憶卡', '點擊右上角「設置」中的「新增 / 匯入卡組」，或在 GitHub 倉庫的 decks/ 資料夾加入檔案。', false);
     return;
   }
 
@@ -477,8 +624,8 @@ function startSession({ customCards = null, forceShuffle = null } = {}) {
   if (state.settings.lastDeckId !== deck.id) {
     updateSettings({ lastDeckId: deck.id });
   }
-  els.currentDeckName.textContent = deck.title;
-  syncChapterFilterUI(deck);
+  els.settingsActiveDeckSub.textContent = `目前卡組：${deck.title}（${deck.cards.length} 張）`;
+  syncTopbarFiltersUI(deck);
 
   const baseCards = customCards || filterCards(deck.cards, state.studyFilter, state.chapterFilter);
   const shouldShuffle = forceShuffle !== null ? forceShuffle : state.settings.shuffle;
@@ -503,7 +650,7 @@ function startSession({ customCards = null, forceShuffle = null } = {}) {
       all: ['此卡組沒有卡片', '請檢查檔案格式或上傳新的記憶卡。']
     };
     const [title, sub] = filterMessages[state.studyFilter] || filterMessages.all;
-    renderEmptyState(title, sub, state.studyFilter !== 'all');
+    renderEmptyState(title, sub, state.studyFilter !== 'all' || state.chapterFilter !== 'all');
     updateProgressBar();
     return;
   }
@@ -544,6 +691,30 @@ function updateProgressBar() {
   els.progressTrack.setAttribute('aria-valuenow', String(pct));
 }
 
+function renderAnswerFaceOnly(card) {
+  const reversed = state.settings.reverseSides;
+  const backText = reversed ? card.front : card.back;
+  const occlusionOn = Boolean(state.settings.answerOcclusion);
+
+  els.occlusionBar.classList.toggle('hidden', !occlusionOn);
+  els.cardBackContent.className = `card-content ${getCardSizeClass(backText)}`;
+
+  if (occlusionOn) {
+    els.cardBackContent.innerHTML = renderAnswerWithOcclusion(
+      backText,
+      state.occlusionSeed,
+      Number(state.settings.occlusionRatio ?? 0.38),
+      state.occlusionRevealedAll
+    );
+    els.backFlipPrompt.textContent = state.occlusionRevealedAll
+      ? '點擊翻回問題 · 選擇下方按鈕繼續'
+      : '點擊遮擋方塊揭曉字詞 · 點空白處翻回問題';
+  } else {
+    els.cardBackContent.innerHTML = renderCardMarkdown(backText);
+    els.backFlipPrompt.textContent = '點擊翻回問題 · 選擇下方按鈕繼續';
+  }
+}
+
 function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   const item = getCurrentItem();
   updateProgressBar();
@@ -557,7 +728,10 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   const progress = getProgress(card.id);
   const reversed = state.settings.reverseSides;
   const frontText = reversed ? card.back : card.front;
-  const backText = reversed ? card.front : card.back;
+
+  // Deterministic occlusion seed per card appearance
+  state.occlusionSeed = (card.id.length * 131 + state.completedIds.size * 17 + (isRetry ? 99 : 1)) >>> 0;
+  state.occlusionRevealedAll = false;
 
   // Source chip & status above card
   const activeDeck = getActiveDeck();
@@ -565,8 +739,10 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
     els.sourceLabel.textContent = `${activeDeck.sourceCount} 份資料 · ${card.deckTitle || ''}`;
   } else if (card.section) {
     els.sourceLabel.textContent = card.section;
+  } else if (activeDeck) {
+    els.sourceLabel.textContent = activeDeck.title;
   } else {
-    els.sourceLabel.textContent = `1 份資料`;
+    els.sourceLabel.textContent = '1 份資料';
   }
 
   const statusMap = { new: '新卡片', learning: '學習中', mastered: '已熟記' };
@@ -593,12 +769,10 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
     btn.setAttribute('aria-pressed', String(starred));
   }
 
-  // Card text + dynamic typography class
+  // Front & Back content
   els.cardFrontContent.className = `card-content ${getCardSizeClass(frontText)}`;
   els.cardFrontContent.innerHTML = renderCardMarkdown(frontText);
-
-  els.cardBackContent.className = `card-content ${getCardSizeClass(backText)}`;
-  els.cardBackContent.innerHTML = renderCardMarkdown(backText);
+  renderAnswerFaceOnly(card);
 
   // Hint handling
   state.hintRevealed = false;
@@ -622,7 +796,7 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   els.flashcard.classList.remove('is-flipped');
   els.flashcard.style.transform = '';
   els.flashcard.setAttribute('aria-pressed', 'false');
-  void els.flashcard.offsetWidth; // force reflow
+  void els.flashcard.offsetWidth;
   els.flashcard.classList.remove('is-resetting');
 
   if (animateEnter) {
@@ -678,6 +852,8 @@ function speakCurrentSide() {
   speakText(text, {
     lang: state.settings.speechLang,
     rate: state.settings.speechRate,
+    pitch: state.settings.speechPitch,
+    pauseMs: state.settings.speechPauseMs,
     onStateChange: (speaking) => {
       els.btnTtsFront.classList.remove('is-speaking');
       els.btnTtsBack.classList.remove('is-speaking');
@@ -702,13 +878,6 @@ function toggleStar(cardId = null) {
   showToast(next.starred ? '已加入星號標記' : '已取消星號標記', 1500);
 }
 
-/**
- * Rate the current card:
- *   1 = 不知道 / 重來
- *   2 = 困難
- *   3 = 知道 / 良好
- *   4 = 簡單
- */
 function rateCurrentCard(rating) {
   const item = getCurrentItem();
   if (!item || state.isAnimatingAdvance) return;
@@ -717,7 +886,6 @@ function rateCurrentCard(rating) {
   const { card } = item;
   const prevProgress = getProgress(card.id);
 
-  // Push snapshot for Undo
   state.undoStack.push({
     queue: state.queue.map((q) => ({ ...q })),
     completedIds: new Set(state.completedIds),
@@ -729,7 +897,6 @@ function rateCurrentCard(rating) {
   });
   if (state.undoStack.length > 30) state.undoStack.shift();
 
-  // First-try tracking
   if (!state.firstSeenIds.has(card.id)) {
     state.firstSeenIds.add(card.id);
     if (rating >= 2) {
@@ -737,19 +904,16 @@ function rateCurrentCard(rating) {
     }
   }
 
-  // Update SM-2 schedule & daily activity
   const nextProgress = scheduleReview(prevProgress, rating);
   updateCardProgress(card.id, nextProgress);
   recordReviewActivity(1);
 
-  // Advance queue
   state.queue.shift();
   const isUnknown = rating <= 1;
 
   if (isUnknown) {
     state.missedIds.add(card.id);
     if (state.settings.requeueUnknown) {
-      // Insert 3 cards later (or at end of queue) for spaced active recall within session
       const insertIdx = Math.min(3, state.queue.length);
       state.queue.splice(insertIdx, 0, { card, isRetry: true });
       showToast('已排入稍後重考', 1300);
@@ -760,7 +924,6 @@ function rateCurrentCard(rating) {
     state.completedIds.add(card.id);
   }
 
-  // Smooth directional slide-out before rendering next card
   state.isAnimatingAdvance = true;
   els.cardScene.classList.remove('card-enter');
   els.cardScene.classList.add(isUnknown ? 'card-exit-left' : 'card-exit-right');
@@ -820,32 +983,126 @@ function renderCompleteScreen() {
 }
 
 // ============================================================================
-// Overlays (Drawers & Modals)
+// Overlays & Popovers
 // ============================================================================
+
+function closeFilterPopover() {
+  els.popoverFilter.classList.add('hidden');
+  els.btnFilterPicker.setAttribute('aria-expanded', 'false');
+}
 
 function openOverlay(el) {
   closeOverlays();
+  closeFilterPopover();
   state.activeOverlay = el;
   els.backdrop.classList.remove('hidden');
   el.classList.remove('hidden');
 }
 
 function closeOverlays() {
-  for (const el of [els.drawerDecks, els.drawerBrowse, els.modalCreator, els.modalSettings, els.modalShortcuts]) {
+  for (const el of [els.modalChapters, els.drawerBrowse, els.modalCreator, els.modalSettings, els.modalShortcuts]) {
     el.classList.add('hidden');
   }
   els.backdrop.classList.add('hidden');
   state.activeOverlay = null;
 }
 
+function switchSettingsTab(tabName = 'decks') {
+  state.settingsTab = tabName;
+  els.settingsTabs.querySelectorAll('.tab-btn').forEach((btn) => {
+    const active = btn.dataset.stab === tabName;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  els.modalSettings.querySelectorAll('.stab-panel').forEach((panel) => {
+    panel.classList.toggle('hidden', panel.dataset.spanel !== tabName);
+  });
+  if (tabName === 'decks') renderDeckListInSettings();
+  if (tabName === 'stats') renderStatsInSettings();
+}
+
+function openSettings(tabName = 'decks') {
+  switchSettingsTab(tabName);
+  applySettingsToUI();
+  openOverlay(els.modalSettings);
+}
+
 // ============================================================================
-// Decks Drawer & GitHub Sync
+// In-Page Chapter Picker Modal
 // ============================================================================
 
-function renderDecksDrawer() {
-  const streak = computeStreak();
-  els.drawerStreakLabel.textContent = `連續學習 ${streak} 天`;
+function renderChapterModal() {
+  const deck = getActiveDeck();
+  if (!deck) return;
+  const sections = deck.sections || [];
+  els.chaptersModalSubtitle.textContent = `${deck.title} · 共 ${sections.length} 個章節`;
 
+  const query = state.chapterSearch.trim().toLowerCase();
+  const counts = new Map();
+  const masteredCounts = new Map();
+
+  for (const c of deck.cards) {
+    if (!c.section) continue;
+    counts.set(c.section, (counts.get(c.section) || 0) + 1);
+    if (getCardStatus(getProgress(c.id)) === 'mastered') {
+      masteredCounts.set(c.section, (masteredCounts.get(c.section) || 0) + 1);
+    }
+  }
+
+  let totalMastered = 0;
+  for (const c of deck.cards) {
+    if (getCardStatus(getProgress(c.id)) === 'mastered') totalMastered += 1;
+  }
+
+  const items = [];
+  if (!query || '全部章節 all'.includes(query)) {
+    const pct = deck.cards.length ? Math.round((totalMastered / deck.cards.length) * 100) : 0;
+    items.push(`
+      <button class="chapter-item ${state.chapterFilter === 'all' ? 'active' : ''}" data-pick-chapter="all" type="button">
+        <div class="chapter-item-top">
+          <span class="chapter-item-title">全部章節</span>
+          <span class="chapter-item-count">${deck.cards.length} 張</span>
+        </div>
+        <div class="chapter-item-meta">
+          <span>已熟記 ${totalMastered} / ${deck.cards.length}</span>
+          <span>${pct}%</span>
+        </div>
+        <div class="deck-mini-bar"><div class="deck-mini-fill" style="width:${pct}%"></div></div>
+      </button>
+    `);
+  }
+
+  for (const sec of sections) {
+    if (query && !sec.toLowerCase().includes(query)) continue;
+    const total = counts.get(sec) || 0;
+    const mastered = masteredCounts.get(sec) || 0;
+    const pct = total ? Math.round((mastered / total) * 100) : 0;
+    const active = state.chapterFilter === sec;
+    items.push(`
+      <button class="chapter-item ${active ? 'active' : ''}" data-pick-chapter="${escapeHtml(sec)}" type="button">
+        <div class="chapter-item-top">
+          <span class="chapter-item-title">${escapeHtml(sec)}</span>
+          <span class="chapter-item-count">${total} 張</span>
+        </div>
+        <div class="chapter-item-meta">
+          <span>已熟記 ${mastered} / ${total}</span>
+          <span>${pct}%</span>
+        </div>
+        <div class="deck-mini-bar"><div class="deck-mini-fill" style="width:${pct}%"></div></div>
+      </button>
+    `);
+  }
+
+  els.chapterList.innerHTML = items.length
+    ? items.join('')
+    : '<p class="helper-note">找不到符合的章節名稱。</p>';
+}
+
+// ============================================================================
+// Decks & GitHub Sync (Inside Unified Settings Modal)
+// ============================================================================
+
+function renderDeckListInSettings() {
   const decks = getAllDecks();
   const now = Date.now();
   els.btnStudyAllDecks.classList.toggle('active', state.activeDeckId === ALL_DECKS_ID);
@@ -911,7 +1168,7 @@ async function syncFromGitHub({ silent = false } = {}) {
     if (!state.activeDeckId || !getAllDecks().some((d) => d.id === state.activeDeckId)) {
       state.activeDeckId = decks[0]?.id || state.localDecks[0]?.id || '';
     }
-    renderDecksDrawer();
+    renderDeckListInSettings();
     startSession();
     if (!silent) {
       showToast(`已從 GitHub 同步 ${decks.length} 份卡組`);
@@ -927,17 +1184,14 @@ async function syncFromGitHub({ silent = false } = {}) {
 }
 
 async function initialLoadDecks() {
-  // 1. Load saved local decks
   const savedLocal = loadLocalDecks();
   state.localDecks = savedLocal.map((d) => hydrateDeck({ ...d, source: 'local' }));
 
-  // 2. Load deployed decks/manifest.json first (instant & zero rate limit)
   const config = resolveRepoConfig(state.settings);
   let loaded = [];
   try {
     loaded = await loadDecksFromManifest(config.folder);
   } catch {
-    // Fallback to live GitHub API if manifest isn't present (e.g., custom external repo)
     try {
       loaded = await syncDecksFromGitHubApi(config, loadGithubToken());
     } catch {
@@ -946,7 +1200,6 @@ async function initialLoadDecks() {
   }
   state.githubDecks = loaded;
 
-  // Restore last studied deck if available
   const all = getAllDecks();
   const preferred = state.settings.lastDeckId;
   if (preferred === ALL_DECKS_ID && all.length > 0) {
@@ -957,7 +1210,7 @@ async function initialLoadDecks() {
     state.activeDeckId = all[0]?.id || '';
   }
 
-  renderDecksDrawer();
+  renderDeckListInSettings();
   startSession();
 }
 
@@ -975,6 +1228,7 @@ function renderBrowseDrawer() {
 
   const query = state.browseSearch.trim().toLowerCase();
   const filtered = deck.cards.filter((card) => {
+    if (state.chapterFilter !== 'all' && card.section !== state.chapterFilter) return false;
     const p = getProgress(card.id);
     const st = getCardStatus(p);
     if (state.browseFilter === 'starred' && !p.starred) return false;
@@ -997,6 +1251,7 @@ function renderBrowseDrawer() {
 
   const statusText = { new: '新卡片', learning: '學習中', mastered: '已熟記' };
   els.browseList.innerHTML = filtered
+    .slice(0, 300)
     .map((card, idx) => {
       const p = getProgress(card.id);
       const st = statusText[getCardStatus(p)];
@@ -1018,11 +1273,13 @@ function renderBrowseDrawer() {
 function jumpToCardInSession(cardId) {
   const deck = getActiveDeck();
   if (!deck) return;
-  const idx = deck.cards.findIndex((c) => c.id === cardId);
+  const scoped = state.chapterFilter === 'all'
+    ? deck.cards
+    : deck.cards.filter((c) => c.section === state.chapterFilter);
+  const idx = scoped.findIndex((c) => c.id === cardId);
   if (idx === -1) return;
 
-  // Put selected card at front of session followed by the rest of the deck
-  const rotated = [...deck.cards.slice(idx), ...deck.cards.slice(0, idx)];
+  const rotated = [...scoped.slice(idx), ...scoped.slice(0, idx)];
   closeOverlays();
   startSession({ customCards: rotated, forceShuffle: false });
 }
@@ -1090,8 +1347,8 @@ function saveLocalDeckAndStudy(deck) {
   saveLocalDecks(state.localDecks);
   state.activeDeckId = deck.id;
   state.studyFilter = 'all';
-  els.studyFilter.value = 'all';
-  renderDecksDrawer();
+  state.chapterFilter = 'all';
+  renderDeckListInSettings();
   closeOverlays();
   startSession();
   showToast(`已加入「${deck.title}」（${deck.cards.length} 張卡片）`);
@@ -1145,8 +1402,8 @@ async function importLocalFiles(fileList) {
     saveLocalDecks(state.localDecks);
     state.activeDeckId = lastDeck.id;
     state.studyFilter = 'all';
-    els.studyFilter.value = 'all';
-    renderDecksDrawer();
+    state.chapterFilter = 'all';
+    renderDeckListInSettings();
     closeOverlays();
     startSession();
     showToast(`已匯入 ${importedCount} 份卡組`);
@@ -1154,7 +1411,7 @@ async function importLocalFiles(fileList) {
 }
 
 // ============================================================================
-// Settings & Stats Modal
+// Stats View
 // ============================================================================
 
 function renderStatsInSettings() {
@@ -1204,7 +1461,7 @@ function setupTouchGestures() {
 
   els.cardScene.addEventListener('touchstart', (e) => {
     if (e.touches.length !== 1 || state.isAnimatingAdvance) return;
-    if (e.target.closest('button')) return;
+    if (e.target.closest('button') || e.target.closest('.occlude-mask')) return;
     startX = e.touches[0].clientX;
     startY = e.touches[0].clientY;
     deltaX = 0;
@@ -1245,7 +1502,6 @@ function setupTouchGestures() {
       } else {
         els.flashcard.style.transform = '';
       }
-      // Suppress trailing click event after swipe
       els.flashcard.dataset.justSwiped = '1';
       setTimeout(() => {
         delete els.flashcard.dataset.justSwiped;
@@ -1259,20 +1515,63 @@ function setupTouchGestures() {
 // ============================================================================
 
 function bindEvents() {
-  // Topbar controls
-  els.btnDecks.addEventListener('click', () => {
-    renderDecksDrawer();
-    openOverlay(els.drawerDecks);
+  // In-page Chapter Picker
+  els.btnChapterPicker.addEventListener('click', () => {
+    state.chapterSearch = '';
+    els.chapterSearch.value = '';
+    renderChapterModal();
+    openOverlay(els.modalChapters);
   });
 
-  els.chapterFilter.addEventListener('change', () => {
-    state.chapterFilter = els.chapterFilter.value;
+  els.chapterSearch.addEventListener('input', () => {
+    state.chapterSearch = els.chapterSearch.value;
+    renderChapterModal();
+  });
+
+  els.chapterList.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-pick-chapter]');
+    if (!item) return;
+    state.chapterFilter = item.dataset.pickChapter;
+    closeOverlays();
     startSession();
   });
 
-  els.studyFilter.addEventListener('change', () => {
-    state.studyFilter = els.studyFilter.value;
+  // In-page Study Filter Popover
+  els.btnFilterPicker.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = !els.popoverFilter.classList.contains('hidden');
+    if (isOpen) {
+      closeFilterPopover();
+    } else {
+      els.popoverFilter.classList.remove('hidden');
+      els.btnFilterPicker.setAttribute('aria-expanded', 'true');
+    }
+  });
+
+  els.popoverFilter.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-filter]');
+    if (!item) return;
+    state.studyFilter = item.dataset.filter;
+    closeFilterPopover();
     startSession();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.popover-anchor')) {
+      closeFilterPopover();
+    }
+  });
+
+  // Topbar quick toggles
+  els.btnOcclusion.addEventListener('click', () => {
+    const next = !state.settings.answerOcclusion;
+    updateSettings({ answerOcclusion: next });
+    const item = getCurrentItem();
+    if (item) {
+      state.occlusionRevealedAll = false;
+      renderAnswerFaceOnly(item.card);
+    }
+    showToast(next ? '已開啟答案隨機遮擋' : '已關閉答案隨機遮擋', 1600);
   });
 
   els.btnShuffle.addEventListener('click', () => {
@@ -1301,19 +1600,42 @@ function bindEvents() {
   });
 
   els.btnSettings.addEventListener('click', () => {
-    renderStatsInSettings();
-    applySettingsToUI();
-    openOverlay(els.modalSettings);
+    openSettings(state.settingsTab || 'decks');
   });
 
-  // Flashcard interactions
+  // Flashcard & Occlusion interactions
   els.flashcard.addEventListener('click', (e) => {
     if (els.flashcard.dataset.justSwiped) return;
     if (e.target.closest('button')) return;
-    // Allow text selection without unintended flip
+
+    const mask = e.target.closest('.occlude-mask');
+    if (mask) {
+      e.stopPropagation();
+      mask.classList.toggle('is-revealed');
+      return;
+    }
+
     const sel = window.getSelection();
     if (sel && sel.toString().length > 0) return;
     flipCard();
+  });
+
+  els.btnRerollOcclusion.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const item = getCurrentItem();
+    if (!item) return;
+    state.occlusionSeed = (state.occlusionSeed + 7919) >>> 0;
+    state.occlusionRevealedAll = false;
+    renderAnswerFaceOnly(item.card);
+  });
+
+  els.btnRevealOcclusion.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const item = getCurrentItem();
+    if (!item) return;
+    state.occlusionRevealedAll = !state.occlusionRevealedAll;
+    els.btnRevealOcclusion.textContent = state.occlusionRevealedAll ? '恢復遮擋' : '全部顯示';
+    renderAnswerFaceOnly(item.card);
   });
 
   els.btnTtsFront.addEventListener('click', (e) => {
@@ -1363,25 +1685,14 @@ function bindEvents() {
     startSession({ customCards: missedCards, forceShuffle: true });
   });
 
-  els.btnRestartShuffle.addEventListener('click', () => {
-    startSession({ forceShuffle: true });
-  });
-
-  els.btnRestartNormal.addEventListener('click', () => {
-    startSession({ forceShuffle: false });
-  });
-
-  els.btnCompleteDecks.addEventListener('click', () => {
-    renderDecksDrawer();
-    openOverlay(els.drawerDecks);
-  });
+  els.btnRestartShuffle.addEventListener('click', () => startSession({ forceShuffle: true }));
+  els.btnRestartNormal.addEventListener('click', () => startSession({ forceShuffle: false }));
+  els.btnCompleteDecks.addEventListener('click', () => openSettings('decks'));
 
   // Empty state actions
   els.btnEmptyShowAll.addEventListener('click', () => {
     state.studyFilter = 'all';
     state.chapterFilter = 'all';
-    els.studyFilter.value = 'all';
-    els.chapterFilter.value = 'all';
     startSession();
   });
 
@@ -1395,12 +1706,16 @@ function bindEvents() {
     btn.addEventListener('click', closeOverlays);
   });
 
-  // Decks drawer actions
-  els.btnSyncGh.addEventListener('click', () => syncFromGitHub());
-
-  els.btnOpenCreator.addEventListener('click', () => {
-    openOverlay(els.modalCreator);
+  // Unified Settings Tabs
+  els.settingsTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-stab]');
+    if (!btn) return;
+    switchSettingsTab(btn.dataset.stab);
   });
+
+  // Decks & GitHub actions (inside Settings)
+  els.btnSyncGh.addEventListener('click', () => syncFromGitHub());
+  els.btnOpenCreator.addEventListener('click', () => openOverlay(els.modalCreator));
 
   els.btnStudyAllDecks.addEventListener('click', () => {
     state.activeDeckId = ALL_DECKS_ID;
@@ -1419,7 +1734,7 @@ function bindEvents() {
       if (state.activeDeckId === id) {
         state.activeDeckId = getAllDecks()[0]?.id || '';
       }
-      renderDecksDrawer();
+      renderDeckListInSettings();
       startSession();
       showToast('已刪除本機卡組');
       return;
@@ -1534,7 +1849,7 @@ function bindEvents() {
     const config = resolveRepoConfig(state.settings);
 
     if (!token) {
-      showToast('尚未設定 GitHub Token — 已開啟 GitHub 上傳頁面，或可於「設定」填入 Token 直接上傳', 4200);
+      showToast('尚未設定 GitHub Token — 已開啟 GitHub 上傳頁面，或可於「設置 → 卡組與 GitHub」填入 Token', 4200);
       window.open(getGitHubUploadUrl(config), '_blank', 'noopener,noreferrer');
       return;
     }
@@ -1586,7 +1901,6 @@ function bindEvents() {
     importLocalFiles(e.dataTransfer.files);
   });
 
-  // Copy sample buttons in Format Guide
   els.modalCreator.querySelectorAll('.copy-sample-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const sample = SAMPLE_TEMPLATES[btn.dataset.sample];
@@ -1600,18 +1914,75 @@ function bindEvents() {
     });
   });
 
-  // Settings modal bindings
+  // Settings Study, Occlusion & TTS bindings
   els.setTheme.addEventListener('change', () => updateSettings({ theme: els.setTheme.value }));
   els.setRatingMode.addEventListener('change', () => updateSettings({ ratingMode: els.setRatingMode.value }));
   els.setFontSize.addEventListener('change', () => updateSettings({ fontSize: els.setFontSize.value }));
   els.setRequeue.addEventListener('change', () => updateSettings({ requeueUnknown: els.setRequeue.checked }));
   els.setShortcuts.addEventListener('change', () => updateSettings({ showShortcuts: els.setShortcuts.checked }));
-  els.setSpeechLang.addEventListener('change', () => updateSettings({ speechLang: els.setSpeechLang.value }));
-  els.setSpeechRate.addEventListener('input', () => {
-    const rate = Number(els.setSpeechRate.value);
-    els.speechRateVal.textContent = `${rate.toFixed(1)}x`;
-    updateSettings({ speechRate: rate });
+
+  els.setOcclusion.addEventListener('change', () => {
+    updateSettings({ answerOcclusion: els.setOcclusion.checked });
+    const item = getCurrentItem();
+    if (item) {
+      state.occlusionRevealedAll = false;
+      renderAnswerFaceOnly(item.card);
+    }
   });
+
+  els.occlusionRatioPresets.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ratio]');
+    if (!btn) return;
+    updateSettings({ occlusionRatio: Number(btn.dataset.ratio) });
+    const item = getCurrentItem();
+    if (item && state.settings.answerOcclusion) {
+      renderAnswerFaceOnly(item.card);
+    }
+  });
+
+  els.setSpeechLang.addEventListener('change', () => updateSettings({ speechLang: els.setSpeechLang.value }));
+
+  els.setSpeechRate.addEventListener('input', () => {
+    updateSettings({ speechRate: Number(els.setSpeechRate.value) });
+  });
+  els.ratePresets.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rate]');
+    if (!btn) return;
+    updateSettings({ speechRate: Number(btn.dataset.rate) });
+  });
+
+  els.setSpeechPitch.addEventListener('input', () => {
+    updateSettings({ speechPitch: Number(els.setSpeechPitch.value) });
+  });
+  els.pitchPresets.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pitch]');
+    if (!btn) return;
+    updateSettings({ speechPitch: Number(btn.dataset.pitch) });
+  });
+
+  els.pausePresets.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pause]');
+    if (!btn) return;
+    updateSettings({ speechPauseMs: Number(btn.dataset.pause) });
+  });
+
+  els.btnTestTts.addEventListener('click', () => {
+    if (!isTtsSupported()) {
+      showToast('此瀏覽器不支援語音朗讀');
+      return;
+    }
+    const item = getCurrentItem();
+    const sample = item
+      ? item.card.front
+      : 'Active recall strengthens memory. 主動回想讓記憶更深刻。';
+    speakText(sample, {
+      lang: state.settings.speechLang,
+      rate: state.settings.speechRate,
+      pitch: state.settings.speechPitch,
+      pauseMs: state.settings.speechPauseMs
+    });
+  });
+
   els.setAutoSpeakFront.addEventListener('change', () => updateSettings({ autoSpeakFront: els.setAutoSpeakFront.checked }));
   els.setAutoSpeakBack.addEventListener('change', () => updateSettings({ autoSpeakBack: els.setAutoSpeakBack.checked }));
 
@@ -1623,7 +1994,6 @@ function bindEvents() {
       githubFolder: els.setGhFolder.value.trim() || 'decks'
     });
     saveGithubToken(els.setGhToken.value.trim());
-    closeOverlays();
     await syncFromGitHub();
   });
 
@@ -1643,7 +2013,7 @@ function bindEvents() {
       state.progressMap = loadProgressMap();
       state.localDecks = loadLocalDecks().map((d) => hydrateDeck({ ...d, source: 'local' }));
       renderStatsInSettings();
-      renderDecksDrawer();
+      renderDeckListInSettings();
       startSession();
       showToast('已還原學習進度與本機卡組');
     } catch (err) {
@@ -1675,7 +2045,6 @@ function bindEvents() {
     importLocalFiles(e.dataTransfer.files);
   });
 
-  // Listen for OS theme changes when set to 'system'
   if (window.matchMedia) {
     window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
       if (state.settings.theme === 'system') applySettingsToUI();
@@ -1685,6 +2054,7 @@ function bindEvents() {
   // Global Keyboard Shortcuts
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      closeFilterPopover();
       if (state.activeOverlay) {
         e.preventDefault();
         closeOverlays();
@@ -1692,7 +2062,6 @@ function bindEvents() {
       return;
     }
 
-    // Ignore shortcuts when typing in inputs or when an overlay is open
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (state.activeOverlay) return;
@@ -1726,6 +2095,9 @@ function bindEvents() {
         e.preventDefault();
         rateCurrentCard(4);
       }
+    } else if (key === 'o') {
+      e.preventDefault();
+      els.btnOcclusion.click();
     } else if (key === 'r') {
       e.preventDefault();
       speakCurrentSide();
@@ -1749,13 +2121,13 @@ function bindEvents() {
       els.btnBrowse.click();
     } else if (key === 'd') {
       e.preventDefault();
-      els.btnDecks.click();
+      openSettings('decks');
     } else if (key === 't') {
       e.preventDefault();
       els.btnTheme.click();
     } else if (key === ',') {
       e.preventDefault();
-      els.btnSettings.click();
+      openSettings('study');
     } else if (e.key === '?') {
       e.preventDefault();
       openOverlay(els.modalShortcuts);

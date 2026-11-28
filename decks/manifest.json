@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-28T11:59:37.523Z",
-  "totalDecks": 5,
+  "generatedAt": "2026-11-28T12:12:40.250Z",
+  "totalDecks": 6,
   "decks": [
     {
       "path": "decks/02-dse-advanced-vocab.md",
@@ -21,6 +21,16 @@
       "count": 229,
       "sections": 30,
       "updatedAt": "2026-11-28T11:36:33.989Z"
+    },
+    {
+      "path": "decks/HKDSE_Bio_30Chapters_Merged_Sorted_Goodnotes.docx",
+      "title": "HKDSE Bio 30Chapters Merged Sorted Goodnotes",
+      "description": "共 31 個章節 · 982 張卡片",
+      "category": "",
+      "format": "docx",
+      "count": 982,
+      "sections": 31,
+      "updatedAt": "2026-11-28T12:08:56.799Z"
     },
     {
       "path": "decks/examples/01-business-english.md",
