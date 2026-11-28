@@ -191,6 +191,7 @@ code {
 .topbar-left {
   display: flex;
   align-items: center;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -198,7 +199,7 @@ code {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  max-width: 340px;
+  max-width: min(320px, 100%);
   padding: 7px 12px 7px 10px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
@@ -228,13 +229,15 @@ code {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .filter-wrapper {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .filter-select {
@@ -253,7 +256,7 @@ code {
 }
 
 .chapter-select {
-  max-width: 190px;
+  max-width: 180px;
   text-overflow: ellipsis;
 }
 
@@ -443,6 +446,7 @@ code {
 
 .card-scene {
   width: 100%;
+  -webkit-perspective: 1400px;
   perspective: 1400px;
   touch-action: pan-y;
   transition: transform 180ms ease, opacity 180ms ease;
@@ -466,8 +470,9 @@ code {
   position: relative;
   width: 100%;
   min-height: 360px;
+  -webkit-transform-style: preserve-3d;
   transform-style: preserve-3d;
-  transition: transform 480ms var(--ease-flip);
+  transition: transform 440ms var(--ease-flip);
   cursor: pointer;
   user-select: none;
   border-radius: var(--radius-lg);
@@ -479,6 +484,11 @@ code {
 
 .flashcard.is-swiping {
   transition: none;
+}
+
+.flashcard.is-resetting,
+.flashcard.is-resetting .card-face {
+  transition: none !important;
 }
 
 @keyframes cardEnter {
@@ -496,8 +506,10 @@ code {
   position: absolute;
   inset: 0;
   min-height: 360px;
-  backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  -webkit-transform-style: preserve-3d;
+  transform-style: preserve-3d;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   background: var(--surface-card);
@@ -506,8 +518,11 @@ code {
   flex-direction: column;
   justify-content: space-between;
   padding: 20px 28px 22px;
-  overflow: hidden;
-  transition: border-color 180ms ease, background-color 220ms ease;
+  transition:
+    border-color 180ms ease,
+    background-color 220ms ease,
+    opacity 0s linear 175ms,
+    visibility 0s linear 175ms;
 }
 
 /* Subtle matte paper grain texture on card surface */
@@ -525,9 +540,31 @@ code {
   border-color: var(--border-strong);
 }
 
+.card-front {
+  transform: rotateY(0deg);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
 .card-back {
   transform: rotateY(180deg);
   background: var(--surface-card-back);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.flashcard.is-flipped .card-front {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.flashcard.is-flipped .card-back {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .card-face-header {
@@ -1876,15 +1913,11 @@ code {
    Responsive Design (Mobile & Tablet)
    ========================================================================== */
 
-@media (max-width: 680px) {
-  .topbar {
-    padding: 12px 14px 4px;
-  }
-
+@media (max-width: 840px) {
   .topbar-inner {
     flex-wrap: wrap;
     row-gap: 8px;
-    column-gap: 8px;
+    column-gap: 10px;
     margin-bottom: 12px;
   }
 
@@ -1896,8 +1929,6 @@ code {
     width: 100%;
     max-width: none;
     justify-content: space-between;
-    padding: 7px 12px;
-    font-size: 13.5px;
   }
 
   .deck-trigger-name {
@@ -1907,16 +1938,34 @@ code {
 
   .topbar-right {
     width: 100%;
-    flex-wrap: wrap;
     justify-content: flex-end;
-    row-gap: 8px;
-    column-gap: 4px;
   }
 
   .filter-wrapper {
     flex: 1 1 auto;
-    min-width: 0;
     margin-right: auto;
+  }
+
+  .chapter-select {
+    max-width: 240px;
+  }
+}
+
+@media (max-width: 680px) {
+  .topbar {
+    padding: 12px 14px 4px;
+  }
+
+  .deck-trigger {
+    padding: 7px 12px;
+    font-size: 13.5px;
+  }
+
+  .topbar-right {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+    column-gap: 4px;
   }
 
   .filter-wrapper:has(.chapter-select:not(.hidden)) {

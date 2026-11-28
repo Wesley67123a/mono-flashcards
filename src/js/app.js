@@ -618,12 +618,12 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   // Reset flip instantaneously without leaking next answer
   state.isFlipped = false;
   els.cardScene.classList.remove('card-exit-left', 'card-exit-right', 'card-enter');
-  els.flashcard.style.transition = 'none';
+  els.flashcard.classList.add('is-resetting');
   els.flashcard.classList.remove('is-flipped');
   els.flashcard.style.transform = '';
   els.flashcard.setAttribute('aria-pressed', 'false');
-  void els.cardScene.offsetWidth; // force reflow
-  els.flashcard.style.transition = '';
+  void els.flashcard.offsetWidth; // force reflow
+  els.flashcard.classList.remove('is-resetting');
 
   if (animateEnter) {
     els.cardScene.classList.add('card-enter');
