@@ -1,7 +1,17 @@
 {
-  "generatedAt": "2026-11-28T11:44:15.821Z",
-  "totalDecks": 4,
+  "generatedAt": "2026-11-28T11:59:37.523Z",
+  "totalDecks": 5,
   "decks": [
+    {
+      "path": "decks/02-dse-advanced-vocab.md",
+      "title": "HKDSE 英文 5** 高階高頻必背詞彙庫",
+      "description": "專為 DSE Paper 1 閱讀長文理解、Paper 2 議論文與記敘描寫文 (5** 詞彙)、Paper 3 聆聽整合語氣及綜合考題設計的高頻進階字彙。",
+      "category": "",
+      "format": "md",
+      "count": 50,
+      "sections": 0,
+      "updatedAt": "2026-11-28T11:59:29.120Z"
+    },
     {
       "path": "decks/HKDSE_2012_2025_Bio_Sorted_By_30Chapters_Named-v20.docx",
       "title": "HKDSE 2012 2025 Bio Sorted By 30Chapters Named V20",
