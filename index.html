@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Mono Cards — 極簡單色記憶卡</title>
+  <meta name="description" content="極簡單色閃卡記憶工具，直接上傳 Markdown / CSV / JSON 卡片至 GitHub 即可隨時主動回想與間隔重複複習。" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/styles/main.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar" role="banner">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <button id="btn-decks" class="deck-trigger" type="button" aria-label="切換卡組與同步 GitHub">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="14" height="10" rx="2"/>
+              <path d="M7 19h12a2 2 0 0 0 2-2V9"/>
+            </svg>
+            <span id="current-deck-name" class="deck-trigger-name">載入卡組中...</span>
+            <svg class="icon icon-xs chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="topbar-right">
+          <div class="filter-wrapper">
+            <select id="chapter-filter" class="filter-select chapter-select hidden" aria-label="篩選章節">
+              <option value="all">全部章節</option>
+            </select>
+            <select id="study-filter" class="filter-select" aria-label="篩選學習範圍">
+              <option value="all">全部卡片</option>
+              <option value="due">今日到期</option>
+              <option value="unmastered">未熟卡片</option>
+              <option value="starred">僅星號卡</option>
+            </select>
+          </div>
+
+          <button id="btn-shuffle" class="icon-btn" type="button" title="隨機亂序 (X)" aria-label="隨機亂序" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 3 21 3 21 8"/>
+              <line x1="4" y1="20" x2="21" y2="3"/>
+              <polyline points="21 16 21 21 16 21"/>
+              <line x1="15" y1="15" x2="21" y2="21"/>
+              <line x1="4" y1="4" x2="9" y2="9"/>
+            </svg>
+          </button>
+
+          <button id="btn-reverse" class="icon-btn" type="button" title="題目與答案互換 (V)" aria-label="題目與答案互換" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="17 1 21 5 17 9"/>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+              <polyline points="7 23 3 19 7 15"/>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+            </svg>
+          </button>
+
+          <button id="btn-browse" class="icon-btn" type="button" title="瀏覽卡片清單 (B)" aria-label="瀏覽卡片清單">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="8" y1="6" x2="21" y2="6"/>
+              <line x1="8" y1="12" x2="21" y2="12"/>
+              <line x1="8" y1="18" x2="21" y2="18"/>
+              <line x1="3" y1="6" x2="3.01" y2="6"/>
+              <line x1="3" y1="12" x2="3.01" y2="12"/>
+              <line x1="3" y1="18" x2="3.01" y2="18"/>
+            </svg>
+          </button>
+
+          <button id="btn-theme" class="icon-btn" type="button" title="切換深淺單色主題 (T)" aria-label="切換深淺單色主題">
+            <svg id="icon-theme-moon" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+            <svg id="icon-theme-sun" class="icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/>
+              <line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+          </button>
+
+          <button id="btn-settings" class="icon-btn" type="button" title="設定與統計 (,)" aria-label="設定與統計">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Sleek Progress Bar (matches reference image top strip) -->
+      <div class="progress-bar-row" aria-label="學習進度">
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <span class="progress-counter" id="progress-counter">0 / 0</span>
+      </div>
+    </header>
+
+    <!-- Main Study Workspace -->
+    <main class="study-main" id="study-main">
+      <!-- Active Study View -->
+      <section class="study-stage" id="study-stage" aria-label="記憶卡背誦區">
+        <!-- Context Info Above Card (mirrors "1 份資料" in reference) -->
+        <div class="card-meta-bar">
+          <div class="card-meta-center">
+            <span class="source-chip" id="source-chip">
+              <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+              </svg>
+              <span id="source-label">1 份資料</span>
+            </span>
+            <span class="meta-dot" aria-hidden="true">·</span>
+            <span class="status-text" id="card-status-label">新卡片</span>
+            <span class="retry-badge hidden" id="retry-badge">重考</span>
+          </div>
+
+          <button id="btn-undo" class="undo-btn hidden" type="button" title="復原上一步 (Z)">
+            <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 14 4 9 9 4"/>
+              <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+            </svg>
+            <span>復原</span>
+          </button>
+        </div>
+
+        <!-- 3D Flip Flashcard -->
+        <div class="card-scene" id="card-scene">
+          <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="記憶卡，點擊或按空白鍵翻面" aria-pressed="false">
+            <!-- Front Face -->
+            <div class="card-face card-front">
+              <div class="card-face-header">
+                <span class="face-label" id="front-side-label">問題</span>
+                <div class="card-face-actions">
+                  <div class="card-tags" id="front-tags"></div>
+                  <button class="star-btn" id="btn-star-front" type="button" title="加入星號標記 (S)" aria-label="切換星號標記" aria-pressed="false">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="card-face-body">
+                <button class="tts-btn" id="btn-tts-front" type="button" title="語音朗讀 (R)" aria-label="朗讀正面內容">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                  </svg>
+                </button>
+                <div class="card-content" id="card-front-content"></div>
+                <div class="card-hint-wrap hidden" id="card-hint-wrap">
+                  <button class="hint-toggle-btn" id="btn-hint" type="button">顯示提示 (H)</button>
+                  <p class="card-hint-text hidden" id="card-hint-text"></p>
+                </div>
+              </div>
+
+              <div class="card-face-footer">
+                <span class="flip-prompt">點擊或按空白鍵翻卡</span>
+              </div>
+            </div>
+
+            <!-- Back Face -->
+            <div class="card-face card-back">
+              <div class="card-face-header">
+                <span class="face-label" id="back-side-label">答案</span>
+                <div class="card-face-actions">
+                  <div class="card-tags" id="back-tags"></div>
+                  <button class="star-btn" id="btn-star-back" type="button" title="加入星號標記 (S)" aria-label="切換星號標記" aria-pressed="false">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="card-face-body">
+                <button class="tts-btn" id="btn-tts-back" type="button" title="語音朗讀 (R)" aria-label="朗讀背面內容">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                  </svg>
+                </button>
+                <div class="card-content" id="card-back-content"></div>
+                <p class="card-back-hint hidden" id="card-back-hint"></p>
+              </div>
+
+              <div class="card-face-footer">
+                <span class="flip-prompt">點擊翻回問題 · 選擇下方按鈕繼續</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rating Controls (Directly mirrors "知道答案嗎？" + 不知道 / 知道) -->
+        <div class="rating-zone" id="rating-zone">
+          <p class="rating-prompt" id="rating-prompt">知道答案嗎？</p>
+
+          <!-- Default 2-Button Simple Mode -->
+          <div class="rating-buttons-simple" id="rating-simple">
+            <button id="btn-unknown" class="pill-btn pill-btn-secondary" type="button">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/>
+              </svg>
+              <span>不知道</span>
+              <kbd class="btn-kbd">1</kbd>
+            </button>
+
+            <button id="btn-known" class="pill-btn pill-btn-primary" type="button">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
+              </svg>
+              <span>知道</span>
+              <kbd class="btn-kbd">2</kbd>
+            </button>
+          </div>
+
+          <!-- Optional 4-Button SM-2 SRS Mode -->
+          <div class="rating-buttons-srs hidden" id="rating-srs">
+            <button class="srs-btn" data-rating="1" type="button">
+              <span class="srs-label">重來</span>
+              <span class="srs-interval" id="srs-int-1">本輪重考</span>
+              <kbd class="srs-kbd">1</kbd>
+            </button>
+            <button class="srs-btn" data-rating="2" type="button">
+              <span class="srs-label">困難</span>
+              <span class="srs-interval" id="srs-int-2">12 小時</span>
+              <kbd class="srs-kbd">2</kbd>
+            </button>
+            <button class="srs-btn srs-btn-accent" data-rating="3" type="button">
+              <span class="srs-label">良好</span>
+              <span class="srs-interval" id="srs-int-3">1 天</span>
+              <kbd class="srs-kbd">3</kbd>
+            </button>
+            <button class="srs-btn" data-rating="4" type="button">
+              <span class="srs-label">簡單</span>
+              <span class="srs-interval" id="srs-int-4">4 天</span>
+              <kbd class="srs-kbd">4</kbd>
+            </button>
+          </div>
+        </div>
+
+        <!-- Subtle Keyboard Shortcuts Hint -->
+        <div class="shortcuts-strip" id="shortcuts-strip" aria-hidden="true">
+          <span><kbd>Space</kbd> 翻卡</span>
+          <span><kbd>←</kbd> 不知道</span>
+          <span><kbd>→</kbd> 知道</span>
+          <span><kbd>R</kbd> 朗讀</span>
+          <span><kbd>S</kbd> 星號</span>
+          <span><kbd>Z</kbd> 復原</span>
+          <span><kbd>?</kbd> 快捷鍵</span>
+        </div>
+      </section>
+
+      <!-- Session Complete View -->
+      <section class="complete-stage hidden" id="complete-stage" aria-label="完成本輪學習">
+        <div class="complete-card">
+          <div class="complete-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </div>
+          <h1 class="complete-title" id="complete-title">本輪完成</h1>
+          <p class="complete-subtitle" id="complete-subtitle">你已完成此卡組的所有主動回想練習</p>
+
+          <div class="complete-stats">
+            <div class="stat-cell">
+              <span class="stat-value" id="stat-total">0</span>
+              <span class="stat-name">總題數</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-value" id="stat-accuracy">0%</span>
+              <span class="stat-name">一次答對率</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-value" id="stat-missed">0</span>
+              <span class="stat-name">曾標記不知道</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-value" id="stat-streak">0</span>
+              <span class="stat-name">連續天數</span>
+            </div>
+          </div>
+
+          <div class="complete-actions">
+            <button id="btn-review-missed" class="pill-btn pill-btn-primary hidden" type="button">只複習不熟的卡片</button>
+            <button id="btn-restart-shuffle" class="pill-btn pill-btn-primary" type="button">再背一次（亂序）</button>
+            <button id="btn-restart-normal" class="pill-btn pill-btn-secondary" type="button">依序重背</button>
+            <button id="btn-complete-decks" class="pill-btn pill-btn-ghost" type="button">切換其他卡組</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Empty / Filter-No-Match View -->
+      <section class="empty-stage hidden" id="empty-stage" aria-label="沒有符合條件的卡片">
+        <div class="empty-card">
+          <h1 class="empty-title" id="empty-title">目前沒有卡片</h1>
+          <p class="empty-subtitle" id="empty-subtitle">你可以切換篩選條件、同步 GitHub 卡組，或直接建立/匯入新卡片。</p>
+          <div class="empty-actions">
+            <button id="btn-empty-show-all" class="pill-btn pill-btn-primary" type="button">顯示全部卡片</button>
+            <button id="btn-empty-add" class="pill-btn pill-btn-secondary" type="button">新增或上傳卡組</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Backdrop Overlay -->
+  <div id="overlay-backdrop" class="backdrop hidden" aria-hidden="true"></div>
+
+  <!-- Left Drawer: Decks & GitHub Sync -->
+  <aside id="drawer-decks" class="drawer drawer-left hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-decks-title">
+    <div class="drawer-header">
+      <div>
+        <h2 id="drawer-decks-title" class="drawer-title">卡組與 GitHub</h2>
+        <p class="drawer-subtitle" id="drawer-streak-label">連續學習 0 天</p>
+      </div>
+      <button class="icon-btn" data-close-overlay type="button" aria-label="關閉卡組面板">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- GitHub Sync Box -->
+      <div class="gh-box">
+        <div class="gh-box-top">
+          <div class="gh-repo-info">
+            <svg class="icon icon-xs" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+            </svg>
+            <span id="gh-repo-label" class="gh-repo-label">Wesley67123a/mono-flashcards</span>
+          </div>
+          <span class="gh-folder-tag" id="gh-folder-label">/decks</span>
+        </div>
+
+        <div class="gh-box-actions">
+          <button id="btn-sync-gh" class="small-btn small-btn-primary" type="button">
+            <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"/>
+              <polyline points="1 20 1 14 7 14"/>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+            <span>同步 GitHub</span>
+          </button>
+          <a id="link-upload-gh" class="small-btn small-btn-secondary" href="#" target="_blank" rel="noopener noreferrer">
+            <span>GitHub 上傳 ↗</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Deck Quick Actions -->
+      <div class="deck-toolbar">
+        <button id="btn-open-creator" class="small-btn small-btn-secondary flex-1" type="button">＋ 新增 / 匯入卡組</button>
+        <button id="btn-study-all-decks" class="small-btn small-btn-ghost" type="button">全部合併背</button>
+      </div>
+
+      <!-- Deck List Container -->
+      <div class="deck-list" id="deck-list" role="list"></div>
+
+      <p class="drop-hint">提示：將 <code>.docx</code> / <code>.md</code> / <code>.csv</code> / <code>.tsv</code> / <code>.txt</code> / <code>.json</code> 上傳到 GitHub <code>decks/</code> 資料夾後按「同步 GitHub」，或直接拖曳檔案到視窗即可開始背誦。</p>
+    </div>
+  </aside>
+
+  <!-- Right Drawer: Card Browser -->
+  <aside id="drawer-browse" class="drawer drawer-right hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-browse-title">
+    <div class="drawer-header">
+      <div>
+        <h2 id="drawer-browse-title" class="drawer-title">卡片清單</h2>
+        <p class="drawer-subtitle" id="browse-summary">0 張卡片</p>
+      </div>
+      <button class="icon-btn" data-close-overlay type="button" aria-label="關閉卡片清單">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="browse-controls">
+        <input type="search" id="browse-search" class="mono-input" placeholder="搜尋題目、答案或標籤..." aria-label="搜尋卡片" />
+        <div class="browse-pills" id="browse-filter-pills">
+          <button class="chip-btn active" data-bfilter="all" type="button">全部</button>
+          <button class="chip-btn" data-bfilter="new" type="button">新卡片</button>
+          <button class="chip-btn" data-bfilter="learning" type="button">學習中</button>
+          <button class="chip-btn" data-bfilter="mastered" type="button">已熟記</button>
+          <button class="chip-btn" data-bfilter="starred" type="button">★ 星號</button>
+        </div>
+      </div>
+
+      <div class="browse-list" id="browse-list"></div>
+    </div>
+
+    <div class="drawer-footer">
+      <div class="export-group">
+        <button id="btn-export-md" class="small-btn small-btn-secondary" type="button">匯出 .md</button>
+        <button id="btn-export-csv" class="small-btn small-btn-secondary" type="button">匯出 .csv</button>
+        <button id="btn-export-json" class="small-btn small-btn-secondary" type="button">匯出 .json</button>
+      </div>
+      <button id="btn-reset-deck-progress" class="small-btn small-btn-ghost" type="button">重設本卡組進度</button>
+    </div>
+  </aside>
+
+  <!-- Modal: Create / Import / Upload Deck -->
+  <div id="modal-creator" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-creator-title">
+    <div class="modal-header">
+      <h2 id="modal-creator-title" class="drawer-title">新增、匯入或上傳卡組</h2>
+      <button class="icon-btn" data-close-overlay type="button" aria-label="關閉視窗">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="create" role="tab" aria-selected="true" type="button">建立 / 貼上</button>
+      <button class="tab-btn" data-tab="file" role="tab" aria-selected="false" type="button">本機檔案匯入</button>
+      <button class="tab-btn" data-tab="guide" role="tab" aria-selected="false" type="button">GitHub 上傳格式</button>
+    </div>
+
+    <div class="modal-body">
+      <!-- Tab 1: Create / Bulk Paste -->
+      <div class="tab-panel" data-panel="create">
+        <div class="form-row-2">
+          <label class="field">
+            <span class="field-label">卡組名稱</span>
+            <input type="text" id="creator-title" class="mono-input" placeholder="例如：TOEIC 商務單字" />
+          </label>
+          <label class="field">
+            <span class="field-label">檔名（用於匯出 / 上傳 GitHub）</span>
+            <input type="text" id="creator-filename" class="mono-input" placeholder="toeic-vocab.md" />
+          </label>
+        </div>
+
+        <label class="field">
+          <div class="field-label-row">
+            <span class="field-label">卡片內容（支援 Q:/A:、<code>問題 :: 答案</code>、CSV、Tab 分隔或 Markdown 表格）</span>
+            <span class="field-counter" id="creator-count">已解析 0 張</span>
+          </div>
+          <textarea id="creator-content" class="mono-textarea" rows="10" placeholder="Q: What does 'eligible' mean?&#10;A: 有資格的、符合條件的&#10;H: be eligible to + V / be eligible for + N&#10;&#10;---&#10;&#10;Q: reimburse&#10;A: 報銷、償還費用"></textarea>
+        </label>
+
+        <div class="modal-actions-row">
+          <button id="btn-creator-save-local" class="small-btn small-btn-primary" type="button">加入本機並開始背</button>
+          <button id="btn-creator-upload-gh" class="small-btn small-btn-secondary" type="button">直接上傳至 GitHub decks/</button>
+          <button id="btn-creator-download" class="small-btn small-btn-ghost" type="button">下載檔案</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Local File Import -->
+      <div class="tab-panel hidden" data-panel="file">
+        <div class="dropzone" id="file-dropzone">
+          <input type="file" id="file-input" class="sr-only" accept=".docx,.md,.csv,.tsv,.txt,.json" multiple />
+          <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <p class="dropzone-title">點擊選擇或拖曳記憶卡檔案到此</p>
+          <p class="dropzone-sub">支援 <code>.docx</code>（Word 雙欄問答表與自動分章）、<code>.md</code>、<code>.csv</code>、<code>.tsv</code>、<code>.txt</code>、<code>.json</code></p>
+          <button id="btn-pick-files" class="small-btn small-btn-primary" type="button">選擇檔案</button>
+        </div>
+        <p class="helper-note">匯入的本機卡組會保存在此瀏覽器中；若希望跨裝置（手機／電腦）同步，請將檔案上傳到 GitHub 倉庫的 <code>decks/</code> 資料夾。</p>
+      </div>
+
+      <!-- Tab 3: Format Guide -->
+      <div class="tab-panel hidden" data-panel="guide">
+        <p class="guide-intro">只要把以下任一格式的檔案放進 GitHub 倉庫的 <code>decks/</code> 資料夾（支援 <code>.docx</code> Word 雙欄問答表格並自動辨識各章節標題），GitHub Actions 會自動更新索引，或直接在網頁按「同步 GitHub」立刻讀取。</p>
+
+        <div class="guide-block">
+          <div class="guide-block-head">
+            <span>方式 1：Word 文件（<code>.docx</code> 雙欄問答表 + 章節標題）</span>
+          </div>
+          <pre class="code-sample">Ch. 1 章節標題
+| 問題（第一欄） | 答案 / Marking Scheme（第二欄） |
+（會自動解析所有表格並於頂部顯示章節下拉選單）</pre>
+        </div>
+
+        <div class="guide-block">
+          <div class="guide-block-head">
+            <span>方式 2：Markdown Q/A（可在 GitHub 網頁直接編輯）</span>
+            <button class="copy-sample-btn" data-sample="md" type="button">複製範例</button>
+          </div>
+          <pre class="code-sample"># 商務英語文法
+Q: 在商務信函中，「be eligible to...」後應接何種動詞形式？
+A: 原形動詞（base form），例如 be eligible to apply。
+H: 此處 to 為不定詞，非介系詞
+T: 文法, 商務</pre>
+        </div>
+
+        <div class="guide-block">
+          <div class="guide-block-head">
+            <span>方式 2：極簡單行（<code>::</code> 或 Tab 分隔，相容 Anki / Quizlet）</span>
+            <button class="copy-sample-btn" data-sample="line" type="button">複製範例</button>
+          </div>
+          <pre class="code-sample">eligible :: 有資格的、符合條件的
+reimburse :: 報銷、償還費用
+mitigate :: 減輕、緩和</pre>
+        </div>
+
+        <div class="guide-block">
+          <div class="guide-block-head">
+            <span>方式 3：CSV / Excel 匯出（<code>.csv</code>）</span>
+            <button class="copy-sample-btn" data-sample="csv" type="button">複製範例</button>
+          </div>
+          <pre class="code-sample">front,back,hint,tags
+Active Recall,主動回想：不看答案主動從腦中提取資訊,比反覆重讀更有效,學習法
+Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學習法</pre>
+        </div>
+
+        <div class="modal-actions-row">
+          <a id="guide-upload-link" class="small-btn small-btn-primary" href="#" target="_blank" rel="noopener noreferrer">前往 GitHub decks/ 上傳檔案 ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings & Study Stats -->
+  <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title">
+    <div class="modal-header">
+      <h2 id="modal-settings-title" class="drawer-title">設定與學習統計</h2>
+      <button class="icon-btn" data-close-overlay type="button" aria-label="關閉設定視窗">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-body settings-body">
+      <!-- Stats & Activity -->
+      <section class="settings-section">
+        <h3 class="section-heading">學習統計（近 14 天）</h3>
+        <div class="stats-overview">
+          <div class="mini-stat">
+            <span class="mini-stat-val" id="stats-streak">0</span>
+            <span class="mini-stat-lbl">連續天數</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-val" id="stats-today">0</span>
+            <span class="mini-stat-lbl">今日複習</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-val" id="stats-mastered">0</span>
+            <span class="mini-stat-lbl">已熟記卡片</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-val" id="stats-due">0</span>
+            <span class="mini-stat-lbl">目前到期</span>
+          </div>
+        </div>
+        <div class="activity-bars" id="activity-bars" aria-label="近 14 天複習紀錄"></div>
+      </section>
+
+      <!-- Appearance & Study Mode -->
+      <section class="settings-section">
+        <h3 class="section-heading">外觀與背誦模式</h3>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-name">單色主題</div>
+            <div class="setting-desc">純黑白灰高對比，降低視覺疲勞</div>
+          </div>
+          <select id="set-theme" class="mono-select">
+            <option value="dark">深色單色</option>
+            <option value="light">淺色單色</option>
+            <option value="system">跟隨系統</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-name">評分按鈕模式</div>
+            <div class="setting-desc">雙按鈕最簡潔，或啟用 Anki 風格 SM-2 四按鈕</div>
+          </div>
+          <select id="set-rating-mode" class="mono-select">
+            <option value="simple">簡潔（不知道 / 知道）</option>
+            <option value="srs">SM-2（重來 / 困難 / 良好 / 簡單）</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-name">卡片字體大小</div>
+            <div class="setting-desc">依閱讀距離調整卡片正文比例</div>
+          </div>
+          <select id="set-font-size" class="mono-select">
+            <option value="normal">標準</option>
+            <option value="large">偏大</option>
+            <option value="xlarge">超大</option>
+          </select>
+        </div>
+
+        <label class="setting-row toggle-row">
+          <div>
+            <div class="setting-name">不知道的卡片本輪自動重考</div>
+            <div class="setting-desc">按「不知道」後稍晚再次出現，直到答對為止</div>
+          </div>
+          <input type="checkbox" id="set-requeue" class="mono-toggle" />
+        </label>
+
+        <label class="setting-row toggle-row">
+          <div>
+            <div class="setting-name">顯示底部快捷鍵提示</div>
+            <div class="setting-desc">於電腦版畫面下方顯示快捷鍵說明列</div>
+          </div>
+          <input type="checkbox" id="set-shortcuts" class="mono-toggle" />
+        </label>
+      </section>
+
+      <!-- TTS Settings -->
+      <section class="settings-section">
+        <h3 class="section-heading">語音朗讀 (TTS)</h3>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-name">朗讀語言</div>
+            <div class="setting-desc">自動偵測中／英／日文，或指定語言</div>
+          </div>
+          <select id="set-speech-lang" class="mono-select">
+            <option value="auto">自動偵測</option>
+            <option value="en-US">English (US)</option>
+            <option value="zh-TW">繁體中文</option>
+            <option value="zh-HK">粵語 / 香港</option>
+            <option value="ja-JP">日本語</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-name">語速：<span id="speech-rate-val">1.0x</span></div>
+            <div class="setting-desc">調整朗讀速度</div>
+          </div>
+          <input type="range" id="set-speech-rate" class="mono-range" min="0.6" max="1.5" step="0.1" value="1.0" />
+        </div>
+
+        <label class="setting-row toggle-row">
+          <div>
+            <div class="setting-name">切換卡片時自動朗讀正面</div>
+          </div>
+          <input type="checkbox" id="set-auto-speak-front" class="mono-toggle" />
+        </label>
+
+        <label class="setting-row toggle-row">
+          <div>
+            <div class="setting-name">翻面時自動朗讀背面</div>
+          </div>
+          <input type="checkbox" id="set-auto-speak-back" class="mono-toggle" />
+        </label>
+      </section>
+
+      <!-- GitHub Repository Config -->
+      <section class="settings-section">
+        <h3 class="section-heading">GitHub 卡組倉庫來源</h3>
+        <div class="form-row-2">
+          <label class="field">
+            <span class="field-label">GitHub 帳號 (Owner)</span>
+            <input type="text" id="set-gh-owner" class="mono-input" placeholder="Wesley67123a" />
+          </label>
+          <label class="field">
+            <span class="field-label">倉庫名稱 (Repo)</span>
+            <input type="text" id="set-gh-repo" class="mono-input" placeholder="mono-flashcards" />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            <span class="field-label">分支 (Branch)</span>
+            <input type="text" id="set-gh-branch" class="mono-input" placeholder="main" />
+          </label>
+          <label class="field">
+            <span class="field-label">卡組資料夾</span>
+            <input type="text" id="set-gh-folder" class="mono-input" placeholder="decks" />
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">GitHub Token（選填，僅存於此瀏覽器，用於網頁內直接上傳到 decks/）</span>
+          <input type="password" id="set-gh-token" class="mono-input" placeholder="github_pat_..." autocomplete="off" />
+        </label>
+        <div class="modal-actions-row">
+          <button id="btn-save-gh-config" class="small-btn small-btn-primary" type="button">儲存並立即同步</button>
+        </div>
+      </section>
+
+      <!-- Backup & Keyboard Shortcuts -->
+      <section class="settings-section">
+        <h3 class="section-heading">學習進度備份與還原</h3>
+        <div class="modal-actions-row">
+          <button id="btn-backup-export" class="small-btn small-btn-secondary" type="button">匯出進度 (.json)</button>
+          <button id="btn-backup-import" class="small-btn small-btn-secondary" type="button">匯入進度 (.json)</button>
+          <input type="file" id="backup-file-input" class="sr-only" accept=".json" />
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal: Keyboard Shortcuts Cheat Sheet -->
+  <div id="modal-shortcuts" class="modal modal-sm hidden" role="dialog" aria-modal="true" aria-labelledby="modal-shortcuts-title">
+    <div class="modal-header">
+      <h2 id="modal-shortcuts-title" class="drawer-title">鍵盤快捷鍵</h2>
+      <button class="icon-btn" data-close-overlay type="button" aria-label="關閉快捷鍵說明">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="shortcut-grid">
+        <div class="shortcut-item"><span>翻轉卡片</span><kbd>Space</kbd></div>
+        <div class="shortcut-item"><span>不知道 / 重來</span><span><kbd>1</kbd> 或 <kbd>←</kbd></span></div>
+        <div class="shortcut-item"><span>知道 / 困難</span><span><kbd>2</kbd> 或 <kbd>→</kbd></span></div>
+        <div class="shortcut-item"><span>SM-2 良好 / 簡單</span><span><kbd>3</kbd> / <kbd>4</kbd></span></div>
+        <div class="shortcut-item"><span>語音朗讀</span><kbd>R</kbd></div>
+        <div class="shortcut-item"><span>切換星號標記</span><kbd>S</kbd></div>
+        <div class="shortcut-item"><span>顯示提示</span><kbd>H</kbd></div>
+        <div class="shortcut-item"><span>復原上一步</span><kbd>Z</kbd></div>
+        <div class="shortcut-item"><span>隨機亂序</span><kbd>X</kbd></div>
+        <div class="shortcut-item"><span>題目答案互換</span><kbd>V</kbd></div>
+        <div class="shortcut-item"><span>開啟卡片清單</span><kbd>B</kbd></div>
+        <div class="shortcut-item"><span>開啟卡組面板</span><kbd>D</kbd></div>
+        <div class="shortcut-item"><span>切換深淺單色</span><kbd>T</kbd></div>
+        <div class="shortcut-item"><span>開啟設定</span><kbd>,</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subtle Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Full-Window Drag Drop Overlay -->
+  <div id="drag-overlay" class="drag-overlay hidden" aria-hidden="true">
+    <div class="drag-overlay-box">
+      <p>放開檔案即可匯入記憶卡</p>
+      <span>支援 .docx · .md · .csv · .tsv · .txt · .json</span>
+    </div>
+  </div>
+
+  <script type="module" src="./src/js/app.js"></script>
+</body>
+</html>

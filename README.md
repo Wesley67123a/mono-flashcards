@@ -1,2 +1,58 @@
-# mono-flashcards
-Minimalist monochrome flashcard app — upload Markdown/CSV/JSON decks on GitHub to study with active recall, SM-2 spaced repetition, and TTS.
+# Mono Cards (`mono-flashcards`)
+
+極簡單色主動回想記憶卡工具。直接把 `.docx`、`.md`、`.csv`、`.tsv`、`.txt` 或 `.json` 記憶卡檔案上傳到 GitHub 倉庫的 [`decks/`](./decks) 資料夾，即可在手機或電腦上開始背誦。
+
+## 線上使用
+
+- **GitHub Pages**：https://wesley67123a.github.io/mono-flashcards/
+- **快速上傳卡組**：https://github.com/Wesley67123a/mono-flashcards/upload/main/decks
+
+## 如何在 GitHub 上傳卡片背誦？
+
+1. 點進本倉庫的 [`decks/`](./decks) 資料夾 → 點 **Add file → Upload files**（或 **Create new file**）。
+2. 上傳 `.docx`（Word 雙欄問答表，自動解析章節標題）、`.md`、`.csv`、`.tsv`、`.txt` 或 `.json` 檔案（也可建立子資料夾分類）。
+3. 提交後 GitHub Actions 會自動重建索引並部署網站；或直接打開網頁點左側卡組面板的 **「同步 GitHub」**，幾秒內即可立刻讀取新卡組。
+
+> 也可以在設定填入選用的 GitHub Token（僅存於本機瀏覽器），直接在網頁內建立卡片並上傳至 `decks/`。
+
+## 內建 Flashcard 常見功能
+
+- **純單色極簡介面**：深色單色 / 淺色單色 / 跟隨系統，高對比零干擾。
+- **原生 `.docx` 問答表 + 章節篩選**：自動解析 Word 雙欄問答表格與各章節標題（如 `Ch. 1`–`Ch. 30`），頂部自動顯示章節選單，可背全部或單背指定章節。
+- **流暢 3D 翻卡與手機手勢**：點擊或按 `Space` 翻卡；手機左右滑動直接標記「不知道 / 知道」。
+- **兩種評分模式**：
+  - 預設簡潔雙按鈕：**不知道 / 知道**（按 `1`/`←` 與 `2`/`→`）
+  - 可切換 Anki 風格 **SM-2 間隔重複四按鈕**：重來 / 困難 / 良好 / 簡單
+- **不知道自動重考**：標記不知道的卡片會在本輪稍後再次出現，直到真正記熟，結束後提供統計與「只複習不知道的卡片」。
+- **語音朗讀 (TTS)**：內建中／英／日自動偵測朗讀、語速調整與自動朗讀開關。
+- **多元學習工具**：隨機亂序、題目答案互換、提示 (Hint)、星號標記、篩選（全部 / 今日到期 / 未熟 / 星號）、復原上一步 (`Z`)、合併多卡組一起背。
+- **卡片瀏覽與匯出備份**：搜尋整份卡組、跳轉指定卡片、匯出 `.md`/`.csv`/`.json`、匯出／還原學習進度與連續學習天數紀錄。
+- **多格式通用解析器**：支援 `.docx`、Markdown（`Q:`/`A:`、`##` 標題、表格、`::` 單行）、CSV/TSV（Anki / Quizlet 匯出）、TXT 與 JSON。
+
+## 快捷鍵
+
+| 快捷鍵 | 功能 |
+| :--- | :--- |
+| `Space` / `Enter` | 翻轉卡片 |
+| `1` / `←` | 不知道（或 SM-2 重來） |
+| `2` / `→` | 知道（或 SM-2 困難） |
+| `3` / `4` | SM-2 良好 / 簡單 |
+| `R` | 語音朗讀當前卡片面 |
+| `S` | 加入 / 取消星號標記 |
+| `H` | 顯示提示 |
+| `Z` | 復原上一步 |
+| `X` | 切換隨機亂序 |
+| `V` | 題目與答案互換 |
+| `B` | 開啟卡片清單 |
+| `D` | 開啟卡組與 GitHub 面板 |
+| `T` | 切換深／淺單色主題 |
+| `?` | 顯示快捷鍵說明 |
+
+## 本地預覽
+
+無需安裝任何套件，直接執行索引腳本並啟動靜態伺服器即可：
+
+```bash
+node scripts/build-manifest.mjs
+npx serve .
+```

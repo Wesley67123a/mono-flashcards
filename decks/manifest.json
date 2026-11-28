@@ -1,0 +1,46 @@
+{
+  "generatedAt": "2026-11-28T11:44:15.821Z",
+  "totalDecks": 4,
+  "decks": [
+    {
+      "path": "decks/HKDSE_2012_2025_Bio_Sorted_By_30Chapters_Named-v20.docx",
+      "title": "HKDSE 2012 2025 Bio Sorted By 30Chapters Named V20",
+      "description": "共 30 個章節 · 229 張卡片",
+      "category": "",
+      "format": "docx",
+      "count": 229,
+      "sections": 30,
+      "updatedAt": "2026-11-28T11:36:33.989Z"
+    },
+    {
+      "path": "decks/examples/01-business-english.md",
+      "title": "商務英語文法精選",
+      "description": "常見商務信函、文法結構與主動回想記憶卡範例",
+      "category": "examples",
+      "format": "md",
+      "count": 10,
+      "sections": 0,
+      "updatedAt": "2026-11-28T11:36:33.995Z"
+    },
+    {
+      "path": "decks/examples/02-vocab-example.csv",
+      "title": "Vocab Example",
+      "description": "",
+      "category": "examples",
+      "format": "csv",
+      "count": 8,
+      "sections": 0,
+      "updatedAt": "2026-11-28T11:36:33.995Z"
+    },
+    {
+      "path": "decks/examples/03-study-methods.json",
+      "title": "高效記憶法核心概念",
+      "description": "主動回想、間隔重複與認知心理學基礎（JSON 格式範例）",
+      "category": "examples",
+      "format": "json",
+      "count": 6,
+      "sections": 0,
+      "updatedAt": "2026-11-28T11:36:33.995Z"
+    }
+  ]
+}
