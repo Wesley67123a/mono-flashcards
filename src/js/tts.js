@@ -22,8 +22,10 @@ function cleanForSpeech(text) {
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\*([^*\n]+)\*/g, '$1')
-    .replace(/^\s*[-*•]\s+/gm, '')
-    .replace(/\(\d+\)/g, '') // strip "(1)" mark annotations in DSE answers
+    .replace(/^\s*[-*•^]+\s*/gm, '')
+    .replace(/[（(]\s*\d+(?:\s*[,，]\s*\d+)*\s*(?:m|marks?|分)?\s*[）)]/gi, '')
+    .replace(/[\[【（(]\s*max\.?\s*\d+\s*[\]】）)]/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
     .trim();
 }
 

@@ -45,6 +45,25 @@
         </div>
 
         <div class="topbar-right">
+          <div class="popover-anchor">
+            <button id="btn-timer" class="topbar-pill timer-pill" type="button" title="專注倒數計時 (1 / 3 / 5 分鐘)" aria-haspopup="true" aria-expanded="false" aria-label="專注計時器">
+              <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="13" r="8"/>
+                <polyline points="12 9 12 13 14.5 14.5"/>
+                <line x1="9" y1="2" x2="15" y2="2"/>
+              </svg>
+              <span id="timer-label" class="timer-label">計時</span>
+            </button>
+            <div id="popover-timer" class="inpage-popover popover-right hidden" role="menu">
+              <button class="popover-item" data-timer-min="1" role="menuitem" type="button">1 分鐘</button>
+              <button class="popover-item" data-timer-min="3" role="menuitem" type="button">3 分鐘</button>
+              <button class="popover-item" data-timer-min="5" role="menuitem" type="button">5 分鐘</button>
+              <div class="popover-divider hidden" id="timer-divider"></div>
+              <button class="popover-item hidden" id="btn-timer-pause" role="menuitem" type="button">暫停計時</button>
+              <button class="popover-item hidden" id="btn-timer-stop" role="menuitem" type="button">結束計時</button>
+            </div>
+          </div>
+
           <button id="btn-occlusion" class="icon-btn" type="button" title="答案隨機遮擋 (O)" aria-label="答案隨機遮擋" aria-pressed="false">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
@@ -203,6 +222,7 @@
               </div>
 
               <div class="card-face-body">
+                <div class="card-back-question hidden" id="card-back-question"></div>
                 <button class="tts-btn" id="btn-tts-back" type="button" title="語音朗讀 (R)" aria-label="朗讀背面內容">
                   <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>

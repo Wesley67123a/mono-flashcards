@@ -273,6 +273,37 @@ code {
   font-weight: 600;
 }
 
+.popover-right {
+  left: auto;
+  right: 0;
+}
+
+.popover-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 3px 4px;
+}
+
+.timer-pill {
+  gap: 5px;
+  padding: 0 9px;
+}
+
+.timer-pill.is-running {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: transparent;
+}
+
+.timer-pill.is-paused {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.timer-label {
+  font-variant-numeric: tabular-nums;
+}
+
 .topbar-right {
   display: flex;
   align-items: center;
@@ -476,6 +507,8 @@ code {
 
 .flashcard {
   position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
   width: 100%;
   min-height: 360px;
   -webkit-transform-style: preserve-3d;
@@ -511,8 +544,8 @@ code {
 }
 
 .card-face {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
+  position: relative;
   min-height: 360px;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
@@ -647,11 +680,34 @@ code {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  padding: 22px 16px;
+  gap: 16px;
+  padding: 18px 14px;
   text-align: center;
-  overflow-y: auto;
-  max-height: 380px;
+}
+
+.card-back-question {
+  width: 100%;
+  max-width: 580px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: calc(0.92rem * var(--card-scale));
+  line-height: 1.55;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+
+.card-back-question-label {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-right: 6px;
 }
 
 /* Speaker TTS Button centered directly above card text (matching screenshot) */

@@ -116,6 +116,15 @@ const state = {
   occlusionSeed: 1,
   occlusionRevealedAll: false,
 
+  // Countdown timer state (1 / 3 / 5 min)
+  timer: {
+    durationSec: 0,
+    remainingSec: 0,
+    running: false,
+    paused: false,
+    intervalId: null
+  },
+
   // Overlay & Settings tab state
   activeOverlay: null,
   settingsTab: 'decks'
@@ -134,6 +143,12 @@ const els = {
   btnFilterPicker: $('btn-filter-picker'),
   filterPickerLabel: $('filter-picker-label'),
   popoverFilter: $('popover-filter'),
+  btnTimer: $('btn-timer'),
+  timerLabel: $('timer-label'),
+  popoverTimer: $('popover-timer'),
+  timerDivider: $('timer-divider'),
+  btnTimerPause: $('btn-timer-pause'),
+  btnTimerStop: $('btn-timer-stop'),
   btnOcclusion: $('btn-occlusion'),
   btnShuffle: $('btn-shuffle'),
   btnReverse: $('btn-reverse'),
@@ -170,6 +185,7 @@ const els = {
   btnTtsFront: $('btn-tts-front'),
   btnTtsBack: $('btn-tts-back'),
   cardFrontContent: $('card-front-content'),
+  cardBackQuestion: $('card-back-question'),
   cardBackContent: $('card-back-content'),
   cardHintWrap: $('card-hint-wrap'),
   btnHint: $('btn-hint'),
@@ -772,6 +788,15 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   // Front & Back content
   els.cardFrontContent.className = `card-content ${getCardSizeClass(frontText)}`;
   els.cardFrontContent.innerHTML = renderCardMarkdown(frontText);
+
+  if (frontText) {
+    const qLabel = reversed ? '答案面' : '問題';
+    els.cardBackQuestion.innerHTML = `<span class="card-back-question-label">${qLabel}</span>${renderCardMarkdown(frontText)}`;
+    els.cardBackQuestion.classList.remove('hidden');
+  } else {
+    els.cardBackQuestion.classList.add('hidden');
+  }
+
   renderAnswerFaceOnly(card);
 
   // Hint handling
@@ -986,14 +1011,115 @@ function renderCompleteScreen() {
 // Overlays & Popovers
 // ============================================================================
 
+function formatTimer(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function playTimerChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [523.25, 659.25].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + i * 0.16 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.16);
+      osc.stop(ctx.currentTime + i * 0.16 + 0.38);
+    });
+  } catch {
+    // ignore audio restrictions
+  }
+}
+
+function renderTimerUI() {
+  const t = state.timer;
+  const active = t.running || t.paused;
+  els.btnTimer.classList.toggle('is-running', t.running && !t.paused);
+  els.btnTimer.classList.toggle('is-paused', t.paused);
+  els.timerLabel.textContent = active ? formatTimer(t.remainingSec) : '計時';
+
+  els.timerDivider.classList.toggle('hidden', !active);
+  els.btnTimerPause.classList.toggle('hidden', !active);
+  els.btnTimerStop.classList.toggle('hidden', !active);
+  els.btnTimerPause.textContent = t.paused ? '繼續計時' : '暫停計時';
+
+  const activeMin = active ? Math.round(t.durationSec / 60) : 0;
+  els.popoverTimer.querySelectorAll('[data-timer-min]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.timerMin) === activeMin);
+  });
+}
+
+function stopTimer() {
+  if (state.timer.intervalId) {
+    clearInterval(state.timer.intervalId);
+    state.timer.intervalId = null;
+  }
+  state.timer.running = false;
+  state.timer.paused = false;
+  state.timer.durationSec = 0;
+  state.timer.remainingSec = 0;
+  renderTimerUI();
+}
+
+function startTimer(minutes) {
+  stopTimer();
+  const totalSec = Math.max(1, Math.round(minutes * 60));
+  state.timer.durationSec = totalSec;
+  state.timer.remainingSec = totalSec;
+  state.timer.running = true;
+  state.timer.paused = false;
+
+  state.timer.intervalId = setInterval(() => {
+    if (state.timer.paused) return;
+    state.timer.remainingSec -= 1;
+    if (state.timer.remainingSec <= 0) {
+      const doneMin = Math.round(state.timer.durationSec / 60);
+      stopTimer();
+      playTimerChime();
+      showToast(`${doneMin} 分鐘專注計時結束！`, 4000);
+      return;
+    }
+    renderTimerUI();
+  }, 1000);
+
+  renderTimerUI();
+  showToast(`已開始 ${minutes} 分鐘專注計時`, 1600);
+}
+
+function toggleTimerPause() {
+  if (!state.timer.running && !state.timer.paused) return;
+  state.timer.paused = !state.timer.paused;
+  renderTimerUI();
+}
+
 function closeFilterPopover() {
   els.popoverFilter.classList.add('hidden');
   els.btnFilterPicker.setAttribute('aria-expanded', 'false');
 }
 
+function closeTimerPopover() {
+  els.popoverTimer.classList.add('hidden');
+  els.btnTimer.setAttribute('aria-expanded', 'false');
+}
+
+function closeAllPopovers() {
+  closeFilterPopover();
+  closeTimerPopover();
+}
+
 function openOverlay(el) {
   closeOverlays();
-  closeFilterPopover();
+  closeAllPopovers();
   state.activeOverlay = el;
   els.backdrop.classList.remove('hidden');
   el.classList.remove('hidden');
@@ -1539,6 +1665,7 @@ function bindEvents() {
   // In-page Study Filter Popover
   els.btnFilterPicker.addEventListener('click', (e) => {
     e.stopPropagation();
+    closeTimerPopover();
     const isOpen = !els.popoverFilter.classList.contains('hidden');
     if (isOpen) {
       closeFilterPopover();
@@ -1556,9 +1683,41 @@ function bindEvents() {
     startSession();
   });
 
+  // In-page 1 / 3 / 5-min Countdown Timer Popover
+  els.btnTimer.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeFilterPopover();
+    const isOpen = !els.popoverTimer.classList.contains('hidden');
+    if (isOpen) {
+      closeTimerPopover();
+    } else {
+      els.popoverTimer.classList.remove('hidden');
+      els.btnTimer.setAttribute('aria-expanded', 'true');
+    }
+  });
+
+  els.popoverTimer.addEventListener('click', (e) => {
+    const minBtn = e.target.closest('[data-timer-min]');
+    if (minBtn) {
+      startTimer(Number(minBtn.dataset.timerMin));
+      closeTimerPopover();
+      return;
+    }
+    if (e.target.closest('#btn-timer-pause')) {
+      toggleTimerPause();
+      closeTimerPopover();
+      return;
+    }
+    if (e.target.closest('#btn-timer-stop')) {
+      stopTimer();
+      closeTimerPopover();
+      showToast('已結束計時', 1400);
+    }
+  });
+
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.popover-anchor')) {
-      closeFilterPopover();
+      closeAllPopovers();
     }
   });
 
