@@ -158,6 +158,7 @@ const els = {
   timerDivider: $('timer-divider'),
   btnTimerPause: $('btn-timer-pause'),
   btnTimerStop: $('btn-timer-stop'),
+  btnTimerAutoNext: $('btn-timer-autonext'),
   btnOcclusion: $('btn-occlusion'),
   btnShuffle: $('btn-shuffle'),
   btnReverse: $('btn-reverse'),
@@ -1382,6 +1383,9 @@ function renderTimerUI() {
   els.btnTimerStop.classList.toggle('hidden', !active);
   els.btnTimerPause.textContent = t.paused ? '繼續計時' : '暫停計時';
 
+  els.btnTimerAutoNext.classList.toggle('active', Boolean(state.settings.timerAutoNext));
+  els.btnTimerAutoNext.setAttribute('aria-checked', String(Boolean(state.settings.timerAutoNext)));
+
   const activeMin = active ? Math.round(t.durationSec / 60) : 0;
   els.popoverTimer.querySelectorAll('[data-timer-min]').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.timerMin) === activeMin);
@@ -1413,9 +1417,16 @@ function startTimer(minutes) {
     state.timer.remainingSec -= 1;
     if (state.timer.remainingSec <= 0) {
       const doneMin = Math.round(state.timer.durationSec / 60);
+      const autoNext = Boolean(state.settings.timerAutoNext);
       stopTimer();
       playTimerChime();
-      showToast(`${doneMin} 分鐘專注計時結束！`, 4000);
+      if (autoNext && state.viewMode === 'study' && state.queue.length > 1) {
+        goNextCard();
+        startTimer(doneMin);
+        showToast(`${doneMin} 分鐘結束，已自動切換下一張`, 2400);
+      } else {
+        showToast(`${doneMin} 分鐘專注計時結束！`, 4000);
+      }
       return;
     }
     renderTimerUI();
@@ -2049,6 +2060,13 @@ function bindEvents() {
     if (minBtn) {
       startTimer(Number(minBtn.dataset.timerMin));
       closeTimerPopover();
+      return;
+    }
+    if (e.target.closest('#btn-timer-autonext')) {
+      const next = !state.settings.timerAutoNext;
+      updateSettings({ timerAutoNext: next });
+      renderTimerUI();
+      showToast(next ? '已開啟：時間到自動切下一張卡' : '已關閉：時間到不自動切卡', 1800);
       return;
     }
     if (e.target.closest('#btn-timer-pause')) {
