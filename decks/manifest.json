@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-28T12:12:40.250Z",
-  "totalDecks": 6,
+  "generatedAt": "2026-11-29T09:23:51.399Z",
+  "totalDecks": 7,
   "decks": [
     {
       "path": "decks/02-dse-advanced-vocab.md",
@@ -8,9 +8,9 @@
       "description": "專為 DSE Paper 1 閱讀長文理解、Paper 2 議論文與記敘描寫文 (5** 詞彙)、Paper 3 聆聽整合語氣及綜合考題設計的高頻進階字彙。",
       "category": "",
       "format": "md",
-      "count": 50,
+      "count": 80,
       "sections": 0,
-      "updatedAt": "2026-11-28T11:59:29.120Z"
+      "updatedAt": "2026-11-29T09:23:41.268Z"
     },
     {
       "path": "decks/HKDSE_2012_2025_Bio_Sorted_By_30Chapters_Named-v20.docx",
@@ -31,6 +31,16 @@
       "count": 982,
       "sections": 31,
       "updatedAt": "2026-11-28T12:08:56.799Z"
+    },
+    {
+      "path": "decks/HKDSE_Chi_QingYuAn.docx",
+      "title": "HKDSE 中文十二篇範文 — 辛棄疾《青玉案·元夕》",
+      "description": "共 4 個章節 · 17 張卡片",
+      "category": "",
+      "format": "docx",
+      "count": 17,
+      "sections": 4,
+      "updatedAt": "2026-11-29T09:23:41.320Z"
     },
     {
       "path": "decks/examples/01-business-english.md",

@@ -398,3 +398,243 @@ A: **最本質的、最具代表性的 (adj.)**
 *Dim sum breakfasts and bustling street alleys remain the quintessential embodiment of Hong Kong’s living cultural heritage.*
 H: 名詞：quintessence | 搭配：the quintessential embodiment / hallmark | 近義詞：classic, iconic
 T: 文化傳承, 記敘描寫, DSE 5**
+
+---
+
+Q: deleterious
+A: **有害的、有毒的、造成損害的 (adj.)**
+*Excessive screen exposure before bedtime exerts a deleterious effect on adolescent melatonin production.*
+H: 比 harmful 更高級的 DSE 5** 替換字 | 近義詞：detrimental, pernicious
+T: 健康與科技, 議論文高頻, DSE 5**
+
+---
+
+Q: pernicious
+A: **潛在危害極大的、陰險致命的 (adj.)**
+*Algorithmic echo chambers have a pernicious influence on civic empathy, quietly polarizing public debate.*
+H: 常用於形容不易察覺但後果嚴重的社會現象 | 近義詞：insidious, destructive
+T: 媒體與社會, 議論文高頻, DSE 5**
+
+---
+
+Q: alleviate
+A: **減輕、緩和、緩解（痛苦、貧困或壓力）(v.)**
+*Targeted rental subsidies can help alleviate the acute financial strain faced by grassroots families.*
+H: 搭配：alleviate poverty / suffering / congestion | 近義詞：mitigate, ease
+T: 解決方案, 議論文高頻, DSE 5**
+
+---
+
+Q: exacerbate
+A: **使惡化、使加劇 (v.)**
+*Unregulated urban sprawl will only exacerbate traffic congestion and air pollution.*
+H: 搭配：exacerbate inequality / tensions | 反義詞：alleviate, mitigate
+T: 社會問題, 議論文高頻, DSE 5**
+
+---
+
+Q: stifle
+A: **抑制、扼殺（創意、聲音或發展）(v.)**
+*Rigid rote-learning curricula risk stifling students' innate curiosity and creative problem-solving.*
+H: 搭配：stifle creativity / dissent / innovation | 近義詞：suppress, curb
+T: 教育制度, 議論文高頻, DSE 5**
+
+---
+
+Q: foster
+A: **培養、促進、助長 (v.)**
+*Extracurricular community service fosters a strong sense of civic responsibility among teenagers.*
+H: 搭配：foster innovation / understanding / resilience | 近義詞：cultivate, nurture
+T: 教育與發展, 議論文高頻, DSE 5**
+
+---
+
+Q: cultivate
+A: **培養、陶冶（品格、習慣或能力）(v.)**
+*Extensive reading across diverse genres helps cultivate nuanced linguistic sensitivity.*
+H: 搭配：cultivate a habit / mindset / appreciation | 近義詞：foster, nurture
+T: 個人成長, 議論文高頻, DSE 5**
+
+---
+
+Q: stringent
+A: **嚴格的、嚴厲的、緊縮的（法規或標準）(adj.)**
+*Authorities must enforce stringent food safety inspections to restore consumer confidence.*
+H: 搭配：stringent regulations / measures / criteria | 近義詞：rigorous, strict
+T: 政策法規, 議論文高頻, DSE 5**
+
+---
+
+Q: draconian
+A: **極端嚴苛的、嚴刑峻法的 (adj.)**
+*Critics warned that imposing draconian fines on minor infractions could alienate the public.*
+H: 常用於評論過於嚴厲的政策 | 近義詞：harsh, severe, oppressive
+T: 政策評價, Paper 1 閱讀, DSE 5**
+
+---
+
+Q: apathy
+A: **冷漠、漠不關心、缺乏熱情 (n.)**
+*Voter apathy among younger generations often stems from a perceived lack of meaningful representation.*
+H: 形容詞：apathetic | 搭配：political / public apathy | 近義詞：indifference
+T: 社會態度, Paper 1 閱讀, DSE 5**
+
+---
+
+Q: empathy
+A: **同理心、感同身受 (n.)**
+*Volunteering with marginalized communities nurtures genuine empathy rather than superficial sympathy.*
+H: 形容詞：empathetic | 區分：empathy（感同身受）vs. sympathy（同情）
+T: 價值觀, 記敘與議論文, DSE 5**
+
+---
+
+Q: discrepancy
+A: **差異、出入、不一致 (n.)**
+*There is a glaring discrepancy between the company’s green marketing pledges and its actual carbon output.*
+H: 搭配：a glaring / stark discrepancy between A and B | 近義詞：disparity, inconsistency
+T: 批判論證, Paper 1 閱讀, DSE 5**
+
+---
+
+Q: dichotomy
+A: **二分法、截然對立的兩面 (n.)**
+*The false dichotomy between economic growth and environmental preservation has long hindered sustainable reform.*
+H: 搭配：a false dichotomy | 5** 思辨高分詞彙
+T: 哲理思辨, 議論文高頻, DSE 5**
+
+---
+
+Q: nuance
+A: **細微差別、微妙之處 (n.)**
+*Automated translation tools still struggle to capture the cultural nuance and irony embedded in literary prose.*
+H: 形容詞：nuanced（細緻入微的）| 搭配：nuanced understanding / perspective
+T: 語言與思辨, Paper 1 閱讀, DSE 5**
+
+---
+
+Q: corroborate
+A: **證實、確證（說法、證據）(v.)**
+*Independent satellite imagery corroborated local residents’ accounts of illegal deforestation.*
+H: 名詞：corroboration | 近義詞：substantiate, verify, validate
+T: 論證分析, Paper 1 閱讀, DSE 5**
+
+---
+
+Q: refute
+A: **駁斥、反駁（證明其錯誤）(v.)**
+*Empirical longitudinal studies convincingly refute the myth that bilingualism delays childhood language acquisition.*
+H: 反義詞：substantiate, corroborate | 近義詞：disprove, debunk
+T: 駁論段落, 議論文高頻, DSE 5**
+
+---
+
+Q: debunk
+A: **揭穿（謠言、迷思的真相）(v.)**
+*Fact-checking platforms play a vital role in debunking viral health misinformation.*
+H: 搭配：debunk a myth / misconception | 近義詞：expose, refute
+T: 媒體素養, Paper 1 閱讀, DSE 5**
+
+---
+
+Q: ramification
+A: **（通常指負面或複雜的）後果、影響、衍生問題 (n.)**
+*Policymakers must weigh the long-term social ramifications of replacing entry-level jobs with automation.*
+H: 常以複數 ramifications 出現 | 近義詞：consequence, implication, repercussion
+T: 後果分析, 議論文高頻, DSE 5**
+
+---
+
+Q: repercussion
+A: **（事件引發的）反響、間接惡果 (n.)**
+*Supply chain bottlenecks in one region can trigger severe economic repercussions worldwide.*
+H: 常以複數 repercussions 出現 | 搭配：far-reaching repercussions
+T: 連鎖影響, 議論文高頻, DSE 5**
+
+---
+
+Q: incentivize
+A: **激勵、鼓勵（尤指透過經濟或政策誘因）(v.)**
+*Tax rebates can effectively incentivize small businesses to adopt energy-efficient equipment.*
+H: 名詞：incentive | 搭配：financially incentivize | 反義詞：deter
+T: 政策誘因, 議論文高頻, DSE 5**
+
+---
+
+Q: deter
+A: **威懾、阻止、使打消念頭 (v.)**
+*Heavy penalties alone rarely deter cybercriminals unless paired with robust international enforcement.*
+H: 名詞：deterrent（威懾力量）| 搭配：deter sb from doing sth
+T: 法律與犯罪, 議論文高頻, DSE 5**
+
+---
+
+Q: insurmountable
+A: **無法克服的、難以逾越的 (adj.)**
+*Without affordable childcare, many single parents face seemingly insurmountable barriers to career advancement.*
+H: 搭配：insurmountable obstacle / barrier / challenge | 反義詞：surmountable
+T: 困境描寫, Paper 1 & 2, DSE 5**
+
+---
+
+Q: formidable
+A: **令人敬畏的、艱巨的、強大的 (adj.)**
+*Achieving net-zero emissions by 2050 remains a formidable undertaking requiring global cooperation.*
+H: 搭配：a formidable challenge / opponent / task
+T: 時代挑戰, 議論文高頻, DSE 5**
+
+---
+
+Q: transient
+A: **短暫的、轉瞬即逝的、過渡性的 (adj.)**
+*Material possessions bring only transient gratification, whereas meaningful relationships foster lasting fulfillment.*
+H: 近義詞：ephemeral, fleeting, momentary | 反義詞：enduring, perpetual
+T: 價值觀, 記敘與哲理, DSE 5**
+
+---
+
+Q: intrinsic
+A: **固有的、內在的、本質的 (adj.)**
+*True education should nurture an intrinsic love of learning rather than chasing mere examination scores.*
+H: 反義詞：extrinsic | 搭配：intrinsic value / motivation
+T: 教育本質, 議論文高頻, DSE 5**
+
+---
+
+Q: superficial
+A: **膚淺的、表面的、不深入的 (adj.)**
+*Relying solely on AI summaries leaves students with a superficial grasp of complex historical arguments.*
+H: 副詞：superficially | 反義詞：profound, thorough
+T: 批判思考, Paper 1 & 2, DSE 5**
+
+---
+
+Q: poignant
+A: **令人鼻酸的、深切感人的 (adj.)**
+*The novel ends with a poignant reminder of how fragile human memory can be.*
+H: 近義詞：moving, touching | 常用於書評與記敘文
+T: 情感描寫, Paper 2 寫作, DSE 5**
+
+---
+
+Q: resilient
+A: **有韌性的、能迅速復原的 (adj.)**
+*Community mutual-aid networks help build a more resilient society in the aftermath of natural disasters.*
+H: 名詞：resilience | 近義詞：robust, adaptable
+T: 心理與社會, 議論文高頻, DSE 5**
+
+---
+
+Q: alleviate
+A: **緩和、減輕（問題或痛楚）(v.)**
+*Expanding green roofs across dense urban districts can help alleviate the urban heat island effect.*
+H: 搭配：alleviate the heat island effect / pressure
+T: 環保與城市, 議論文高頻, DSE 5**
+
+---
+
+Q: mitigate
+A: **減緩、降低（風險或損害）(v.)**
+*Early warning systems significantly mitigate the human toll of extreme weather events.*
+H: 搭配：mitigate risks / damage / impact
+T: 防災與對策, 議論文高頻, DSE 5**
