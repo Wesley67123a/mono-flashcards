@@ -110,6 +110,17 @@
             </svg>
           </button>
 
+          <button id="btn-bio" class="icon-btn" type="button" title="Bio 看圖認部位" aria-label="Bio 看圖認部位" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 18h8"/>
+              <path d="M3 22h18"/>
+              <path d="M14 22a7 7 0 1 0 0-14h-1"/>
+              <path d="M9 14h2"/>
+              <path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/>
+              <path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>
+            </svg>
+          </button>
+
           <button id="btn-browse" class="icon-btn" type="button" title="瀏覽卡片清單 (B)" aria-label="瀏覽卡片清單">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <line x1="8" y1="6" x2="21" y2="6"/>
@@ -439,6 +450,27 @@
         </div>
 
         <div class="reader-doc-body" id="reader-doc-body"></div>
+      </section>
+      <!-- Bio Diagram Study View -->
+      <section class="bio-stage hidden" id="bio-stage" aria-label="Bio 看圖認部位">
+        <div class="bio-toolbar">
+          <div class="bio-diagram-tabs" id="bio-diagram-tabs"></div>
+          <div class="bio-actions">
+            <button id="btn-bio-mode" class="chip-btn active" type="button">隨機 X / Y 標識</button>
+            <button id="btn-bio-reroll" class="chip-btn" type="button">重抽 X / Y</button>
+            <button id="btn-bio-reveal" class="chip-btn" type="button">全部揭曉</button>
+            <button id="btn-bio-back" class="chip-btn" type="button">返回背誦</button>
+          </div>
+        </div>
+
+        <div class="bio-workspace">
+          <div class="bio-canvas-wrap" id="bio-canvas-wrap">
+            <img id="bio-diagram-img" class="bio-diagram-img" src="" alt="Biology Diagram" />
+            <div class="bio-pins-layer" id="bio-pins-layer"></div>
+          </div>
+
+          <div class="bio-qa-panel" id="bio-qa-panel"></div>
+        </div>
       </section>
     </main>
   </div>

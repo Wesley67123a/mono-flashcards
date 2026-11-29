@@ -10,6 +10,7 @@
 
 import { parseDeckContent, exportDeck, isSupportedDeckFile, titleFromFilename } from './parser.js';
 import { parseDocxArrayBuffer } from './docx.js';
+import { BIO_DIAGRAMS } from './bioDiagrams.js';
 import {
   defaultCardProgress,
   getCardStatus,
@@ -125,6 +126,12 @@ const state = {
   readerSeed: 101,
   readerRevealedAll: false,
   stealthActive: false,
+  bio: {
+    diagramId: 'heart',
+    mode: 'xy', // 'xy' | 'occlude'
+    xyPins: [], // [{ label: 'X', partId }]
+    revealedIds: new Set()
+  },
 
   // Countdown timer state (1 / 3 / 5 min)
   timer: {
@@ -165,6 +172,7 @@ const els = {
   btnReverse: $('btn-reverse'),
   btnStealth: $('btn-stealth'),
   btnReader: $('btn-reader'),
+  btnBio: $('btn-bio'),
   btnBrowse: $('btn-browse'),
   btnTheme: $('btn-theme'),
   iconMoon: $('icon-theme-moon'),
@@ -179,6 +187,15 @@ const els = {
   completeStage: $('complete-stage'),
   emptyStage: $('empty-stage'),
   readerStage: $('reader-stage'),
+  bioStage: $('bio-stage'),
+  bioDiagramTabs: $('bio-diagram-tabs'),
+  btnBioMode: $('btn-bio-mode'),
+  btnBioReroll: $('btn-bio-reroll'),
+  btnBioReveal: $('btn-bio-reveal'),
+  btnBioBack: $('btn-bio-back'),
+  bioDiagramImg: $('bio-diagram-img'),
+  bioPinsLayer: $('bio-pins-layer'),
+  bioQaPanel: $('bio-qa-panel'),
   readerTitle: $('reader-title'),
   readerMeta: $('reader-meta'),
   btnReaderOpenFile: $('btn-reader-open-file'),
@@ -2138,11 +2155,134 @@ async function toggleCardTranslation(side) {
   }
 }
 
+function getActiveBioDiagram() {
+  return BIO_DIAGRAMS.find((d) => d.id === state.bio.diagramId) || BIO_DIAGRAMS[0];
+}
+
+function rerollBioXY() {
+  const diag = getActiveBioDiagram();
+  const pool = [...diag.parts].sort(() => Math.random() - 0.5);
+  const count = Math.min(3, pool.length);
+  const labels = ['X', 'Y', 'Z'];
+  state.bio.xyPins = pool.slice(0, count).map((part, i) => ({
+    label: labels[i],
+    partId: part.id
+  }));
+  state.bio.revealedIds.clear();
+}
+
+function openBioMode() {
+  state.viewMode = 'bio';
+  els.studyStage.classList.add('hidden');
+  els.completeStage.classList.add('hidden');
+  els.emptyStage.classList.add('hidden');
+  els.readerStage.classList.add('hidden');
+  els.bioStage.classList.remove('hidden');
+  els.btnBio.setAttribute('aria-pressed', 'true');
+  els.btnBio.classList.add('active');
+  if (state.bio.xyPins.length === 0) rerollBioXY();
+  renderBioStage();
+}
+
+function closeBioMode() {
+  state.viewMode = 'study';
+  els.bioStage.classList.add('hidden');
+  els.btnBio.setAttribute('aria-pressed', 'false');
+  els.btnBio.classList.remove('active');
+  renderCurrentCard();
+}
+
+function renderBioStage() {
+  const diag = getActiveBioDiagram();
+  const isXY = state.bio.mode === 'xy';
+
+  els.bioDiagramTabs.innerHTML = BIO_DIAGRAMS.map(
+    (d) => `<button class="chip-btn ${d.id === diag.id ? 'active' : ''}" data-bio-id="${d.id}" type="button">${escapeHtml(d.title)}</button>`
+  ).join('');
+
+  els.btnBioMode.textContent = isXY ? '隨機 X / Y 標識' : '遮擋全部部位';
+  els.btnBioMode.classList.toggle('active', isXY);
+  els.btnBioReroll.classList.toggle('hidden', !isXY);
+
+  const targetParts = isXY
+    ? state.bio.xyPins.map((p) => ({ ...diag.parts.find((pt) => pt.id === p.partId), label: p.label })).filter((p) => p.id)
+    : diag.parts.map((p, i) => ({ ...p, label: String(i + 1) }));
+
+  const allRevealed = targetParts.length > 0 && targetParts.every((p) => state.bio.revealedIds.has(p.id));
+  els.btnBioReveal.textContent = allRevealed ? '全部遮擋' : '全部揭曉';
+
+  els.bioDiagramImg.src = diag.image;
+  els.bioDiagramImg.alt = diag.title;
+
+  els.bioPinsLayer.innerHTML = targetParts
+    .map((p) => {
+      const revealed = state.bio.revealedIds.has(p.id);
+      const pinText = isXY ? (revealed ? `${p.label}: ${p.name.split(' ')[0]}` : p.label) : (revealed ? p.name.split(' ')[0] : '???');
+      return `<button class="bio-pin ${revealed ? 'is-revealed' : 'is-occluded'}" data-part-id="${p.id}" style="left:${p.x}%;top:${p.y}%;" type="button">${escapeHtml(pinText)}</button>`;
+    })
+    .join('');
+
+  els.bioQaPanel.innerHTML = targetParts
+    .map((p) => {
+      const revealed = state.bio.revealedIds.has(p.id);
+      return `
+        <div class="bio-qa-card" data-part-id="${p.id}">
+          <div class="bio-qa-head">
+            <span class="bio-qa-badge">${escapeHtml(p.label)}</span>
+            <span class="bio-qa-name">${revealed ? escapeHtml(p.name) : '點擊揭曉部位與功能'}</span>
+          </div>
+          ${revealed ? `<div class="bio-qa-fn">${escapeHtml(p.fn)}</div>` : '<div class="bio-qa-hidden">（已遮擋 — 點擊此卡或圖上標記揭曉）</div>'}
+        </div>
+      `;
+    })
+    .join('');
+}
+
 // ============================================================================
 // Event Wiring
 // ============================================================================
 
 function bindEvents() {
+  els.btnBio.addEventListener('click', () => {
+    if (state.viewMode === 'bio') closeBioMode();
+    else openBioMode();
+  });
+  els.btnBioBack.addEventListener('click', closeBioMode);
+  els.bioDiagramTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-bio-id]');
+    if (!btn) return;
+    state.bio.diagramId = btn.dataset.bioId;
+    rerollBioXY();
+    renderBioStage();
+  });
+  els.btnBioMode.addEventListener('click', () => {
+    state.bio.mode = state.bio.mode === 'xy' ? 'occlude' : 'xy';
+    state.bio.revealedIds.clear();
+    if (state.bio.mode === 'xy') rerollBioXY();
+    renderBioStage();
+  });
+  els.btnBioReroll.addEventListener('click', () => {
+    rerollBioXY();
+    renderBioStage();
+  });
+  els.btnBioReveal.addEventListener('click', () => {
+    const diag = getActiveBioDiagram();
+    const targetIds = state.bio.mode === 'xy' ? state.bio.xyPins.map((p) => p.partId) : diag.parts.map((p) => p.id);
+    const allRevealed = targetIds.every((id) => state.bio.revealedIds.has(id));
+    if (allRevealed) state.bio.revealedIds.clear();
+    else targetIds.forEach((id) => state.bio.revealedIds.add(id));
+    renderBioStage();
+  });
+  const toggleBioPart = (e) => {
+    const el = e.target.closest('[data-part-id]');
+    if (!el) return;
+    const id = el.dataset.partId;
+    if (state.bio.revealedIds.has(id)) state.bio.revealedIds.delete(id);
+    else state.bio.revealedIds.add(id);
+    renderBioStage();
+  };
+  els.bioPinsLayer.addEventListener('click', toggleBioPart);
+  els.bioQaPanel.addEventListener('click', toggleBioPart);
   // In-page Chapter Picker
   els.btnChapterPicker.addEventListener('click', () => {
     state.chapterSearch = '';
