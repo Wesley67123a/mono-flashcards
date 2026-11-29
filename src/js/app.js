@@ -35,7 +35,7 @@ import {
   exportBackupData,
   importBackupData
 } from './storage.js';
-import { isTtsSupported, speakText, stopSpeaking } from './tts.js';
+import { isTtsSupported, speakText, stopSpeaking, detectLanguage, splitAudioChunks } from './tts.js';
 import {
   resolveRepoConfig,
   getGitHubUploadUrl,
@@ -105,6 +105,7 @@ const state = {
   queue: [],            // array of { card, isRetry }
   sessionTotal: 0,
   completedIds: new Set(),
+  viewedIds: new Set(),
   missedIds: new Set(),
   firstSeenIds: new Set(),
   firstTryKnownIds: new Set(),
@@ -127,7 +128,12 @@ const state = {
   readerRevealedAll: false,
   stealthActive: false,
   sleepAudioActive: false,
+  sleepAudioPaused: false,
   sleepAudioTimer: null,
+  sleepNextTriggerAt: 0,
+  sleepChunks: [],
+  sleepChunkIndex: 0,
+  sleepChunkUrlIndex: 0,
   bio: {
     diagramId: 'heart',
     mode: 'xy', // 'xy' | 'occlude'
@@ -802,10 +808,12 @@ function startSession({ customCards = null, forceShuffle = null, resumeCardId = 
     state.prevStack = ordered.slice(0, resumeIdx).map((card) => ({ card, isRetry: false }));
     state.queue = ordered.slice(resumeIdx).map((card) => ({ card, isRetry: false }));
     state.completedIds = new Set(ordered.slice(0, resumeIdx).map((c) => c.id));
+    state.viewedIds = new Set(ordered.slice(0, resumeIdx).map((c) => c.id));
   } else {
     state.prevStack = [];
     state.queue = ordered.map((card) => ({ card, isRetry: false }));
     state.completedIds = new Set();
+    state.viewedIds = new Set();
   }
 
   state.sessionTotal = ordered.length;
@@ -848,7 +856,7 @@ function renderEmptyState(title, subtitle, showAllBtn) {
 
 function updateProgressBar() {
   const total = state.sessionTotal;
-  const completed = state.completedIds.size;
+  const count = Math.max(state.completedIds.size, state.viewedIds.size);
 
   if (total === 0) {
     els.progressFill.style.width = '0%';
@@ -858,7 +866,7 @@ function updateProgressBar() {
   }
 
   const isDone = state.queue.length === 0;
-  const currentStep = isDone ? total : Math.min(completed + 1, total);
+  const currentStep = isDone ? total : Math.min(Math.max(count, 1), total);
   const pct = Math.round((currentStep / total) * 100);
 
   els.progressFill.style.width = `${pct}%`;
@@ -1121,6 +1129,9 @@ function exitStealthMode() {
 
 function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   const item = getCurrentItem();
+  if (item) {
+    state.viewedIds.add(item.card.id);
+  }
   updateProgressBar();
 
   if (!item) {
@@ -2088,50 +2099,129 @@ function setupTouchGestures() {
 
 const translationCache = new Map();
 
+function cleanForTranslate(text) {
+  return String(text || '')
+    .replace(/^\s*[-*•^]+\s*/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/[*_`~]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+function parseDictChromeJson(data) {
+  if (!Array.isArray(data)) return '';
+  return data
+    .map((item) => (Array.isArray(item) ? String(item[0] ?? '') : typeof item === 'string' ? item : ''))
+    .join('')
+    .trim();
+}
+
+async function translateChunk(chunk, sourceLang, targetLang) {
+  const endpoints = [
+    async () => {
+      const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(targetLang)}&q=${encodeURIComponent(chunk)}`;
+      const res = await fetch(url);
+      if (!res.ok) return '';
+      return parseDictChromeJson(await res.json());
+    },
+    async () => {
+      const url = `https://translate.googleapis.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(targetLang)}&q=${encodeURIComponent(chunk)}`;
+      const res = await fetch(url);
+      if (!res.ok) return '';
+      return parseDictChromeJson(await res.json());
+    },
+    async () => {
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(chunk)}`;
+      const res = await fetch(url);
+      if (!res.ok) return '';
+      const data = await res.json();
+      return Array.isArray(data?.[0])
+        ? data[0].map((seg) => seg?.[0] || '').join('').trim()
+        : '';
+    },
+    async () => {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk.slice(0, 500))}&langpair=${encodeURIComponent(sourceLang)}|${encodeURIComponent(targetLang)}`;
+      const res = await fetch(url);
+      if (!res.ok) return '';
+      const data = await res.json();
+      const translated = String(data?.responseData?.translatedText || '').trim();
+      if (!translated || /MYMEMORY WARNING/i.test(translated)) return '';
+      return translated;
+    }
+  ];
+
+  for (const run of endpoints) {
+    try {
+      const out = await run();
+      if (out) return out;
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return '';
+}
+
 async function translateText(text) {
-  const clean = String(text || '').trim();
+  const clean = cleanForTranslate(text);
   if (!clean) return '';
 
   const cjkCount = (clean.match(/[\u4e00-\u9fff]/g) || []).length;
-  const isMostlyChinese = cjkCount > clean.length * 0.2;
-  const targetLang = isMostlyChinese ? 'en' : 'zh-TW';
-  const sourceLang = isMostlyChinese ? 'zh-TW' : 'en';
+  const latinCount = (clean.match(/[a-zA-Z]/g) || []).length;
+  const isMostlyChinese = cjkCount > 0 && cjkCount * 2 >= latinCount;
+  let sourceLang = isMostlyChinese ? 'zh-TW' : 'en';
+  let targetLang = isMostlyChinese ? 'en' : 'zh-TW';
   const cacheKey = `${targetLang}:${clean}`;
 
   if (translationCache.has(cacheKey)) {
     return translationCache.get(cacheKey);
   }
 
-  try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(clean)}`;
-    const res = await fetch(url);
-    if (res.ok) {
-      const data = await res.json();
-      const translated = Array.isArray(data?.[0])
-        ? data[0].map((seg) => seg?.[0] || '').join('')
-        : '';
-      if (translated) {
-        translationCache.set(cacheKey, translated);
-        return translated;
+  // Split long text cleanly so query URLs remain short
+  const chunks = [];
+  if (clean.length <= 700) {
+    chunks.push(clean);
+  } else {
+    let cur = '';
+    for (const line of clean.split(/\n+/)) {
+      if ((cur + '\n' + line).length > 700 && cur) {
+        chunks.push(cur.trim());
+        cur = line;
+      } else {
+        cur = cur ? `${cur}\n${line}` : line;
       }
     }
-  } catch {
-    // Fallback below
+    if (cur.trim()) chunks.push(cur.trim());
   }
 
-  const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 500))}&langpair=${sourceLang}|${targetLang}`;
-  const res = await fetch(mmUrl);
-  if (!res.ok) throw new Error('Translation failed');
-  const data = await res.json();
-  const translated = data?.responseData?.translatedText || '';
-  if (!translated) throw new Error('Empty translation');
-  translationCache.set(cacheKey, translated);
-  return translated;
+  const translateAllChunks = async (sl, tl) => {
+    const parts = [];
+    for (const ch of chunks) {
+      const out = await translateChunk(ch, sl, tl);
+      if (!out) throw new Error('Translation failed');
+      parts.push(out);
+    }
+    return parts.join('\n').trim();
+  };
+
+  let result = await translateAllChunks(sourceLang, targetLang);
+  if (result.toLowerCase() === clean.toLowerCase()) {
+    const altSource = targetLang === 'en' ? 'en' : 'zh-TW';
+    const altTarget = targetLang === 'en' ? 'zh-TW' : 'en';
+    const retry = await translateAllChunks(altSource, altTarget).catch(() => '');
+    if (retry) result = retry;
+  }
+
+  if (!result) throw new Error('Empty translation');
+  translationCache.set(cacheKey, result);
+  return result;
 }
 
 async function toggleCardTranslation(side) {
-  const card = state.queue[state.currentIndex];
-  if (!card) return;
+  const item = getCurrentItem();
+  if (!item) return;
+  const { card } = item;
 
   const isFront = side === 'front';
   const box = isFront ? els.cardFrontTranslation : els.cardBackTranslation;
@@ -2243,79 +2333,350 @@ function renderBioStage() {
     .join('');
 }
 
-function stopSleepAudio() {
-  state.sleepAudioActive = false;
+let sleepKeepaliveAudio = null;
+let sleepSpeechAudio = null;
+let sleepKeepaliveUrl = null;
+
+function getSilentKeepaliveUrl() {
+  if (sleepKeepaliveUrl) return sleepKeepaliveUrl;
+  const sampleRate = 8000;
+  const durationSec = 3;
+  const numSamples = sampleRate * durationSec;
+  const dataSize = numSamples * 2;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i += 1) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+  sleepKeepaliveUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+  return sleepKeepaliveUrl;
+}
+
+function getSleepRate() {
+  return Math.min(2.0, Math.max(0.5, Number(state.settings.speechRate) || 0.85));
+}
+
+function getTtsAudioUrls(chunk) {
+  const pref = state.settings.speechLang || 'auto';
+  const cjk = (chunk.match(/[\u4e00-\u9fff]/g) || []).length;
+  const detected = pref === 'auto'
+    ? detectLanguage(chunk)
+    : (cjk === 0 && /[a-zA-Z]/.test(chunk) ? 'en-US' : pref);
+
+  let gLang = 'en';
+  let bdLang = 'en';
+  if (pref === 'zh-HK' && cjk > 0) {
+    gLang = 'yue';
+    bdLang = 'zh';
+  } else if (detected === 'ja-JP') {
+    gLang = 'ja';
+    bdLang = 'jp';
+  } else if (detected.startsWith('zh')) {
+    gLang = 'zh-TW';
+    bdLang = 'zh';
+  }
+
+  const urls = [
+    `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(gLang)}&q=${encodeURIComponent(chunk)}`
+  ];
+  if (gLang === 'en') {
+    urls.push(`https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(chunk)}&type=2`);
+  }
+  urls.push(
+    `https://fanyi.baidu.com/gettts?lan=${encodeURIComponent(bdLang)}&text=${encodeURIComponent(chunk)}&spd=5&source=web`
+  );
+  return urls;
+}
+
+function clearSleepTimers() {
   if (state.sleepAudioTimer) {
     clearTimeout(state.sleepAudioTimer);
     state.sleepAudioTimer = null;
   }
+  state.sleepNextTriggerAt = 0;
+}
+
+function sleepStepCard(dir) {
+  if (dir > 0) {
+    if (state.queue.length > 1) {
+      const current = state.queue.shift();
+      if (current) {
+        state.prevStack.push(current);
+        if (state.prevStack.length > 100) state.prevStack.shift();
+      }
+      renderCurrentCard({ animateEnter: false, autoSpeak: false });
+    } else if (state.prevStack.length > 0) {
+      const all = [...state.prevStack, ...state.queue];
+      state.prevStack = [];
+      state.queue = all;
+      renderCurrentCard({ animateEnter: false, autoSpeak: false });
+    }
+  } else if (dir < 0) {
+    if (state.prevStack.length > 0) {
+      const prev = state.prevStack.pop();
+      if (prev) state.queue.unshift(prev);
+      renderCurrentCard({ animateEnter: false, autoSpeak: false });
+    } else if (state.queue.length > 1) {
+      const last = state.queue.pop();
+      if (last) state.queue.unshift(last);
+      renderCurrentCard({ animateEnter: false, autoSpeak: false });
+    }
+  }
+}
+
+function updateSleepMediaSession(card) {
+  if (!('mediaSession' in navigator)) return;
+  try {
+    const qPreview = (state.settings.reverseSides ? card.back : card.front) || '';
+    const title = qPreview.replace(/^\^+/gm, '').trim().slice(0, 60) || card.section || '睡眠純念答案';
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title,
+      artist: 'Mono Cards · 睡眠純念答案',
+      album: getActiveDeck()?.title || card.section || 'Flashcards'
+    });
+    navigator.mediaSession.playbackState = state.sleepAudioPaused ? 'paused' : 'playing';
+    navigator.mediaSession.setActionHandler('play', resumeSleepAudio);
+    navigator.mediaSession.setActionHandler('pause', pauseSleepAudio);
+    navigator.mediaSession.setActionHandler('stop', stopSleepAudio);
+    navigator.mediaSession.setActionHandler('nexttrack', () => {
+      if (!state.sleepAudioActive) return;
+      clearSleepTimers();
+      sleepStepCard(1);
+      playSleepAudioCard();
+    });
+    navigator.mediaSession.setActionHandler('previoustrack', () => {
+      if (!state.sleepAudioActive) return;
+      clearSleepTimers();
+      sleepStepCard(-1);
+      playSleepAudioCard();
+    });
+  } catch {
+    // Ignore unsupported MediaSession actions
+  }
+}
+
+function scheduleSleepAdvance(delayMs, advanceFn) {
+  clearSleepTimers();
+  state.sleepNextTriggerAt = Date.now() + delayMs;
+  const runIfDue = () => {
+    if (!state.sleepAudioActive || state.sleepAudioPaused || !state.sleepNextTriggerAt) return;
+    if (Date.now() + 30 >= state.sleepNextTriggerAt) {
+      clearSleepTimers();
+      advanceFn();
+    }
+  };
+  state.sleepAudioTimer = setTimeout(runIfDue, delayMs);
+}
+
+function handleSleepTickCheck() {
+  if (!state.sleepAudioActive || state.sleepAudioPaused || !state.sleepNextTriggerAt) return;
+  if (Date.now() >= state.sleepNextTriggerAt) {
+    clearSleepTimers();
+    advanceAfterSleepChunk();
+  }
+}
+
+function advanceAfterSleepChunk() {
+  if (!state.sleepAudioActive || state.sleepAudioPaused) return;
+  state.sleepChunkIndex += 1;
+  state.sleepChunkUrlIndex = 0;
+  if (state.sleepChunkIndex < state.sleepChunks.length) {
+    playCurrentSleepChunk();
+  } else {
+    sleepStepCard(1);
+    playSleepAudioCard();
+  }
+}
+
+function ensureSleepAudioElements() {
+  if (!sleepKeepaliveAudio) {
+    sleepKeepaliveAudio = new Audio(getSilentKeepaliveUrl());
+    sleepKeepaliveAudio.loop = true;
+    sleepKeepaliveAudio.playsInline = true;
+    sleepKeepaliveAudio.volume = 0.02;
+    sleepKeepaliveAudio.addEventListener('timeupdate', handleSleepTickCheck);
+  }
+  if (!sleepSpeechAudio) {
+    sleepSpeechAudio = new Audio();
+    sleepSpeechAudio.playsInline = true;
+    sleepSpeechAudio.preload = 'auto';
+    sleepSpeechAudio.addEventListener('playing', () => {
+      try {
+        sleepSpeechAudio.playbackRate = getSleepRate();
+      } catch {
+        // Ignore unsupported rate
+      }
+    });
+    sleepSpeechAudio.addEventListener('ended', () => {
+      if (!state.sleepAudioActive || state.sleepAudioPaused) return;
+      const isLastChunk = state.sleepChunkIndex + 1 >= state.sleepChunks.length;
+      const delay = isLastChunk
+        ? 1100
+        : Math.min(1200, Math.max(180, Number(state.settings.speechPauseMs) || 350));
+      scheduleSleepAdvance(delay, advanceAfterSleepChunk);
+    });
+    sleepSpeechAudio.addEventListener('error', () => {
+      if (!state.sleepAudioActive || state.sleepAudioPaused) return;
+      const chunk = state.sleepChunks[state.sleepChunkIndex];
+      if (!chunk) {
+        scheduleSleepAdvance(400, advanceAfterSleepChunk);
+        return;
+      }
+      state.sleepChunkUrlIndex += 1;
+      if (state.sleepChunkUrlIndex < chunk.urls.length) {
+        playCurrentSleepChunk();
+      } else if (document.visibilityState === 'visible' && isTtsSupported()) {
+        speakText(chunk.text, {
+          lang: state.settings.speechLang,
+          rate: state.settings.speechRate,
+          pitch: state.settings.speechPitch,
+          pauseMs: 0,
+          volume: state.settings.speechVolume,
+          onStateChange: (speaking) => {
+            if (!speaking && state.sleepAudioActive && !state.sleepAudioPaused) {
+              scheduleSleepAdvance(900, advanceAfterSleepChunk);
+            }
+          }
+        });
+      } else {
+        scheduleSleepAdvance(500, advanceAfterSleepChunk);
+      }
+    });
+  }
+}
+
+function playCurrentSleepChunk() {
+  if (!state.sleepAudioActive || state.sleepAudioPaused) return;
+  const chunk = state.sleepChunks[state.sleepChunkIndex];
+  if (!chunk) {
+    scheduleSleepAdvance(1100, () => {
+      sleepStepCard(1);
+      playSleepAudioCard();
+    });
+    return;
+  }
+  const url = chunk.urls[state.sleepChunkUrlIndex] || chunk.urls[0];
+  ensureSleepAudioElements();
+  sleepSpeechAudio.src = url;
+  try {
+    sleepSpeechAudio.playbackRate = getSleepRate();
+  } catch {
+    // Ignore
+  }
+  sleepSpeechAudio.volume = Math.min(1.0, Math.max(0.05, Number(state.settings.speechVolume ?? 1.0)));
+  const p = sleepSpeechAudio.play();
+  if (p && typeof p.catch === 'function') {
+    p.catch(() => {
+      if (state.sleepAudioActive && !state.sleepAudioPaused) {
+        sleepSpeechAudio.dispatchEvent(new Event('error'));
+      }
+    });
+  }
+}
+
+function pauseSleepAudio() {
+  if (!state.sleepAudioActive) return;
+  state.sleepAudioPaused = true;
+  clearSleepTimers();
+  if (sleepSpeechAudio) sleepSpeechAudio.pause();
+  if (sleepKeepaliveAudio) sleepKeepaliveAudio.pause();
   stopSpeaking();
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.playbackState = 'paused';
+    } catch {
+      // Ignore
+    }
+  }
+}
+
+function resumeSleepAudio() {
+  if (!state.sleepAudioActive) return;
+  state.sleepAudioPaused = false;
+  ensureSleepAudioElements();
+  sleepKeepaliveAudio.play().catch(() => {});
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.playbackState = 'playing';
+    } catch {
+      // Ignore
+    }
+  }
+  playCurrentSleepChunk();
+}
+
+function stopSleepAudio() {
+  state.sleepAudioActive = false;
+  state.sleepAudioPaused = false;
+  clearSleepTimers();
+  if (sleepSpeechAudio) {
+    sleepSpeechAudio.pause();
+    sleepSpeechAudio.removeAttribute('src');
+    sleepSpeechAudio.load();
+  }
+  if (sleepKeepaliveAudio) {
+    sleepKeepaliveAudio.pause();
+  }
+  stopSpeaking();
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.playbackState = 'none';
+    } catch {
+      // Ignore
+    }
+  }
   els.btnSleepAudio.classList.remove('active');
   els.btnSleepAudio.setAttribute('aria-pressed', 'false');
 }
 
 function playSleepAudioCard() {
-  if (!state.sleepAudioActive || !state.queue.length) return;
-  if (state.currentIndex >= state.queue.length) {
-    state.currentIndex = 0;
-  }
-  const card = state.queue[state.currentIndex];
+  if (!state.sleepAudioActive) return;
+  const item = getCurrentItem();
+  if (!item) return;
+  const { card } = item;
   const reversed = state.settings.reverseSides;
   const answerText = (reversed ? card.front : card.back) || '';
-  const cleanText = answerText.replace(/^\^+/gm, '').trim();
+  const chunks = splitAudioChunks(answerText, 160);
 
-  if ('mediaSession' in navigator) {
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: card.section || '睡眠純念答案',
-        artist: 'Mono Cards',
-        album: getActiveDeck()?.title || 'Flashcards'
-      });
-      navigator.mediaSession.setActionHandler('pause', stopSleepAudio);
-      navigator.mediaSession.setActionHandler('nexttrack', () => {
-        if (!state.sleepAudioActive) return;
-        state.currentIndex = (state.currentIndex + 1) % state.queue.length;
-        renderCurrentCard();
-        playSleepAudioCard();
-      });
-      navigator.mediaSession.setActionHandler('previoustrack', () => {
-        if (!state.sleepAudioActive) return;
-        state.currentIndex = (state.currentIndex - 1 + state.queue.length) % state.queue.length;
-        renderCurrentCard();
-        playSleepAudioCard();
-      });
-    } catch {
-      // Ignore unsupported MediaSession actions
-    }
-  }
+  state.sleepChunks = (chunks.length ? chunks : ['（空白答案）']).map((txt) => ({
+    text: txt,
+    urls: getTtsAudioUrls(txt)
+  }));
+  state.sleepChunkIndex = 0;
+  state.sleepChunkUrlIndex = 0;
 
-  speakText(cleanText, {
-    lang: state.settings.speechLang,
-    rate: state.settings.speechRate,
-    pitch: state.settings.speechPitch,
-    pauseMs: state.settings.speechPauseMs,
-    onStateChange: (speaking) => {
-      if (!speaking && state.sleepAudioActive) {
-        state.sleepAudioTimer = setTimeout(() => {
-          if (!state.sleepAudioActive) return;
-          state.currentIndex = (state.currentIndex + 1) % state.queue.length;
-          renderCurrentCard();
-          playSleepAudioCard();
-        }, 1500);
-      }
-    }
-  });
+  updateSleepMediaSession(card);
+  playCurrentSleepChunk();
 }
 
 function startSleepAudio() {
-  if (!state.queue.length) {
+  const item = getCurrentItem();
+  if (!item) {
     showToast('目前沒有可朗讀的卡片');
     return;
   }
+  stopSpeaking();
   state.sleepAudioActive = true;
+  state.sleepAudioPaused = false;
   els.btnSleepAudio.classList.add('active');
   els.btnSleepAudio.setAttribute('aria-pressed', 'true');
-  showToast('已開啟睡眠純念答案（可背景連播）');
+  ensureSleepAudioElements();
+  // Synchronously unlock both audio channels inside the user tap gesture for iOS lock-screen playback
+  sleepKeepaliveAudio.play().catch(() => {});
+  showToast('已開啟睡眠純念答案（鎖屏 / 背景可連播）');
   playSleepAudioCard();
 }
 
@@ -2609,7 +2970,7 @@ function bindEvents() {
   // Flashcard & Occlusion interactions
   els.flashcard.addEventListener('click', (e) => {
     if (els.flashcard.dataset.justSwiped) return;
-    if (e.target.closest('button')) return;
+    if (e.target.closest('button, .card-translation')) return;
 
     const mask = e.target.closest('.occlude-mask');
     if (mask) {
@@ -3234,6 +3595,9 @@ function bindEvents() {
     } else if (key === 'r') {
       e.preventDefault();
       speakCurrentSide();
+    } else if (key === 'g') {
+      e.preventDefault();
+      toggleCardTranslation(state.isFlipped ? 'back' : 'front');
     } else if (key === 's') {
       e.preventDefault();
       toggleStar();

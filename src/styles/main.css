@@ -2650,31 +2650,34 @@ code {
   height: 30px;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
-  transition: color var(--t-fast), background-color var(--t-fast);
+  transition: color 150ms ease, background-color 150ms ease;
 }
 
 .translate-btn:hover {
   color: var(--text-primary);
-  background: var(--bg-hover);
+  background: var(--surface-hover);
 }
 
 .translate-btn[aria-pressed="true"] {
   color: var(--text-primary);
-  background: var(--bg-active);
+  background: var(--surface-active);
 }
 
 .card-translation {
-  margin-top: 12px;
+  width: 100%;
+  max-width: 580px;
+  margin-top: 6px;
   padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  background: var(--bg-subtle);
+  background: var(--surface-subtle);
   color: var(--text-secondary);
-  font-size: 0.92rem;
+  font-size: calc(0.92rem * var(--card-scale));
   line-height: 1.55;
   text-align: left;
   white-space: pre-wrap;
   word-break: break-word;
+  user-select: text;
 }
 
 /* ==========================================================================

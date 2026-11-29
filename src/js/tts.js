@@ -17,7 +17,7 @@ export function isTtsSupported() {
 /**
  * Strip lightweight markdown syntax while keeping sentence structure for rhythm pauses.
  */
-function cleanForSpeech(text) {
+export function cleanForSpeech(text) {
   return String(text || '')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
@@ -50,6 +50,33 @@ function splitIntoSegments(text) {
     }
   }
   return segments;
+}
+
+/**
+ * Split text into <= maxLen chunks suitable for HTTP <audio> TTS streams.
+ */
+export function splitAudioChunks(text, maxLen = 160) {
+  const segments = splitIntoSegments(text);
+  const chunks = [];
+  for (const seg of segments) {
+    if (seg.length <= maxLen) {
+      chunks.push(seg);
+      continue;
+    }
+    const subParts = seg.split(/(?<=[，,：:])\s*/g).filter(Boolean);
+    for (const sub of subParts) {
+      let remaining = sub.trim();
+      while (remaining.length > maxLen) {
+        let cut = maxLen;
+        const spaceIdx = remaining.lastIndexOf(' ', maxLen);
+        if (spaceIdx > Math.floor(maxLen * 0.45)) cut = spaceIdx;
+        chunks.push(remaining.slice(0, cut).trim());
+        remaining = remaining.slice(cut).trim();
+      }
+      if (remaining) chunks.push(remaining);
+    }
+  }
+  return chunks;
 }
 
 /**
