@@ -280,6 +280,13 @@ const els = {
   occlusionRatioPresets: $('occlusion-ratio-presets'),
   setOcclusionFlash: $('set-occlusion-flash'),
   setOcclusionRandomFlash: $('set-occlusion-random-flash'),
+  flashCountPresets: $('flash-count-presets'),
+  setFlashDuration: $('set-flash-duration'),
+  flashDurationVal: $('flash-duration-val'),
+  flashDurationPresets: $('flash-duration-presets'),
+  setFlashInterval: $('set-flash-interval'),
+  flashIntervalVal: $('flash-interval-val'),
+  flashIntervalPresets: $('flash-interval-presets'),
   setHideMastery: $('set-hide-mastery'),
   setRequeue: $('set-requeue'),
   setShortcuts: $('set-shortcuts'),
@@ -558,6 +565,25 @@ function applySettingsToUI() {
   els.setOcclusionFlash.checked = Boolean(s.occlusionAutoFlash);
   els.setOcclusionRandomFlash.checked = Boolean(s.occlusionRandomFlash);
   els.btnFlashOcclusion.classList.toggle('active', Boolean(s.occlusionAutoFlash));
+
+  const fCount = String(s.occlusionFlashCount ?? '2');
+  els.flashCountPresets.querySelectorAll('.chip-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.fcount === fCount);
+  });
+
+  const fDur = Number(s.occlusionFlashDurationMs ?? 850);
+  els.setFlashDuration.value = String(fDur);
+  els.flashDurationVal.textContent = `${(fDur / 1000).toFixed(2).replace(/0$/, '')}秒`;
+  els.flashDurationPresets.querySelectorAll('.chip-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.fdur) === fDur);
+  });
+
+  const fInt = Number(s.occlusionFlashIntervalMs ?? 1600);
+  els.setFlashInterval.value = String(fInt);
+  els.flashIntervalVal.textContent = `${(fInt / 1000).toFixed(1)}秒`;
+  els.flashIntervalPresets.querySelectorAll('.chip-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.fint) === fInt);
+  });
   els.setHideMastery.checked = Boolean(s.hideMastery);
   els.cardMetaDot.classList.toggle('hidden', Boolean(s.hideMastery));
   els.cardStatusLabel.classList.toggle('hidden', Boolean(s.hideMastery));
@@ -774,8 +800,11 @@ function triggerOcclusionFlashOnce() {
   if (!masks.length) return;
 
   let targets = masks;
-  if (state.settings.occlusionRandomFlash) {
-    const count = masks.length >= 6 ? 2 : 1;
+  const fCount = String(state.settings.occlusionFlashCount ?? '2');
+  if (state.settings.occlusionRandomFlash && fCount !== 'all') {
+    const count = fCount === 'half'
+      ? Math.max(1, Math.ceil(masks.length / 2))
+      : Math.min(masks.length, Math.max(1, Number(fCount) || 2));
     const picked = new Set();
     while (picked.size < count && picked.size < masks.length) {
       picked.add(masks[Math.floor(Math.random() * masks.length)]);
@@ -783,11 +812,12 @@ function triggerOcclusionFlashOnce() {
     targets = Array.from(picked);
   }
 
+  const durationMs = Math.max(250, Number(state.settings.occlusionFlashDurationMs ?? 850));
   targets.forEach((el) => el.classList.add('is-flashing'));
   if (state.occlusionPeekTimer) clearTimeout(state.occlusionPeekTimer);
   state.occlusionPeekTimer = setTimeout(() => {
     targets.forEach((el) => el.classList.remove('is-flashing'));
-  }, 850);
+  }, durationMs);
 }
 
 function syncOcclusionFlashLoop() {
@@ -799,8 +829,10 @@ function syncOcclusionFlashLoop() {
     !state.occlusionRevealedAll;
   if (!shouldRun) return;
 
-  const intervalMs = state.settings.occlusionRandomFlash ? 1550 : 2100;
-  state.occlusionPeekTimer = setTimeout(triggerOcclusionFlashOnce, 350);
+  const durationMs = Math.max(250, Number(state.settings.occlusionFlashDurationMs ?? 850));
+  const rawInterval = Math.max(600, Number(state.settings.occlusionFlashIntervalMs ?? 1600));
+  const intervalMs = Math.max(rawInterval, durationMs + 250);
+  state.occlusionPeekTimer = setTimeout(triggerOcclusionFlashOnce, 300);
   state.occlusionFlashTimer = setInterval(triggerOcclusionFlashOnce, intervalMs);
 }
 
@@ -2273,6 +2305,35 @@ function bindEvents() {
 
   els.setOcclusionRandomFlash.addEventListener('change', () => {
     updateSettings({ occlusionRandomFlash: els.setOcclusionRandomFlash.checked });
+    syncOcclusionFlashLoop();
+  });
+
+  els.flashCountPresets.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-fcount]');
+    if (!btn) return;
+    updateSettings({ occlusionFlashCount: btn.dataset.fcount });
+    syncOcclusionFlashLoop();
+  });
+
+  els.setFlashDuration.addEventListener('input', () => {
+    updateSettings({ occlusionFlashDurationMs: Number(els.setFlashDuration.value) });
+    syncOcclusionFlashLoop();
+  });
+  els.flashDurationPresets.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-fdur]');
+    if (!btn) return;
+    updateSettings({ occlusionFlashDurationMs: Number(btn.dataset.fdur) });
+    syncOcclusionFlashLoop();
+  });
+
+  els.setFlashInterval.addEventListener('input', () => {
+    updateSettings({ occlusionFlashIntervalMs: Number(els.setFlashInterval.value) });
+    syncOcclusionFlashLoop();
+  });
+  els.flashIntervalPresets.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-fint]');
+    if (!btn) return;
+    updateSettings({ occlusionFlashIntervalMs: Number(btn.dataset.fint) });
     syncOcclusionFlashLoop();
   });
 

@@ -20,6 +20,9 @@ export const DEFAULT_SETTINGS = {
   occlusionRatio: 0.38,   // fraction of keywords masked when occlusion is on
   occlusionAutoFlash: false,   // auto-flash occluded blanks periodically
   occlusionRandomFlash: true,  // flash random blanks instead of all at once
+  occlusionFlashCount: '2',    // '1' | '2' | '3' | '5' | 'half' | 'all'
+  occlusionFlashDurationMs: 850,
+  occlusionFlashIntervalMs: 1600,
   autoSpeakFront: false,
   autoSpeakBack: false,
   speechRate: 0.85,
