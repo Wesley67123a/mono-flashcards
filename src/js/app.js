@@ -126,6 +126,8 @@ const state = {
   readerSeed: 101,
   readerRevealedAll: false,
   stealthActive: false,
+  sleepAudioActive: false,
+  sleepAudioTimer: null,
   bio: {
     diagramId: 'heart',
     mode: 'xy', // 'xy' | 'occlude'
@@ -173,6 +175,7 @@ const els = {
   btnStealth: $('btn-stealth'),
   btnReader: $('btn-reader'),
   btnBio: $('btn-bio'),
+  btnSleepAudio: $('btn-sleep-audio'),
   btnBrowse: $('btn-browse'),
   btnTheme: $('btn-theme'),
   iconMoon: $('icon-theme-moon'),
@@ -2240,11 +2243,95 @@ function renderBioStage() {
     .join('');
 }
 
+function stopSleepAudio() {
+  state.sleepAudioActive = false;
+  if (state.sleepAudioTimer) {
+    clearTimeout(state.sleepAudioTimer);
+    state.sleepAudioTimer = null;
+  }
+  stopSpeaking();
+  els.btnSleepAudio.classList.remove('active');
+  els.btnSleepAudio.setAttribute('aria-pressed', 'false');
+}
+
+function playSleepAudioCard() {
+  if (!state.sleepAudioActive || !state.queue.length) return;
+  if (state.currentIndex >= state.queue.length) {
+    state.currentIndex = 0;
+  }
+  const card = state.queue[state.currentIndex];
+  const reversed = state.settings.reverseSides;
+  const answerText = (reversed ? card.front : card.back) || '';
+  const cleanText = answerText.replace(/^\^+/gm, '').trim();
+
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: card.section || '睡眠純念答案',
+        artist: 'Mono Cards',
+        album: getActiveDeck()?.title || 'Flashcards'
+      });
+      navigator.mediaSession.setActionHandler('pause', stopSleepAudio);
+      navigator.mediaSession.setActionHandler('nexttrack', () => {
+        if (!state.sleepAudioActive) return;
+        state.currentIndex = (state.currentIndex + 1) % state.queue.length;
+        renderCurrentCard();
+        playSleepAudioCard();
+      });
+      navigator.mediaSession.setActionHandler('previoustrack', () => {
+        if (!state.sleepAudioActive) return;
+        state.currentIndex = (state.currentIndex - 1 + state.queue.length) % state.queue.length;
+        renderCurrentCard();
+        playSleepAudioCard();
+      });
+    } catch {
+      // Ignore unsupported MediaSession actions
+    }
+  }
+
+  speakText(cleanText, {
+    lang: state.settings.speechLang,
+    rate: state.settings.speechRate,
+    pitch: state.settings.speechPitch,
+    pauseMs: state.settings.speechPauseMs,
+    onStateChange: (speaking) => {
+      if (!speaking && state.sleepAudioActive) {
+        state.sleepAudioTimer = setTimeout(() => {
+          if (!state.sleepAudioActive) return;
+          state.currentIndex = (state.currentIndex + 1) % state.queue.length;
+          renderCurrentCard();
+          playSleepAudioCard();
+        }, 1500);
+      }
+    }
+  });
+}
+
+function startSleepAudio() {
+  if (!state.queue.length) {
+    showToast('目前沒有可朗讀的卡片');
+    return;
+  }
+  state.sleepAudioActive = true;
+  els.btnSleepAudio.classList.add('active');
+  els.btnSleepAudio.setAttribute('aria-pressed', 'true');
+  showToast('已開啟睡眠純念答案（可背景連播）');
+  playSleepAudioCard();
+}
+
 // ============================================================================
 // Event Wiring
 // ============================================================================
 
 function bindEvents() {
+  els.btnSleepAudio.addEventListener('click', () => {
+    if (state.sleepAudioActive) {
+      stopSleepAudio();
+      showToast('已停止睡眠純念答案');
+    } else {
+      startSleepAudio();
+    }
+  });
   els.btnBio.addEventListener('click', () => {
     if (state.viewMode === 'bio') closeBioMode();
     else openBioMode();
