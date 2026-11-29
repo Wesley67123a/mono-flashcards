@@ -343,6 +343,7 @@ const els = {
   flashIntervalVal: $('flash-interval-val'),
   flashIntervalPresets: $('flash-interval-presets'),
   setHideMastery: $('set-hide-mastery'),
+  setShowAnswerDirectly: $('set-show-answer-directly'),
   setRequeue: $('set-requeue'),
   setShortcuts: $('set-shortcuts'),
   setSpeechLang: $('set-speech-lang'),
@@ -665,6 +666,7 @@ function applySettingsToUI() {
     btn.classList.toggle('active', Number(btn.dataset.fint) === fInt);
   });
   els.setHideMastery.checked = Boolean(s.hideMastery);
+  els.setShowAnswerDirectly.checked = Boolean(s.showAnswerDirectly);
   els.cardMetaDot.classList.toggle('hidden', Boolean(s.hideMastery));
   els.cardStatusLabel.classList.toggle('hidden', Boolean(s.hideMastery));
   els.setRequeue.checked = Boolean(s.requeueUnknown);
@@ -1212,12 +1214,12 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   }
 
   // Reset flip instantaneously without leaking next answer
-  state.isFlipped = false;
+  state.isFlipped = Boolean(state.settings.showAnswerDirectly);
   els.cardScene.classList.remove('card-exit-left', 'card-exit-right', 'card-enter');
   els.flashcard.classList.add('is-resetting');
-  els.flashcard.classList.remove('is-flipped');
+  els.flashcard.classList.toggle('is-flipped', state.isFlipped);
   els.flashcard.style.transform = '';
-  els.flashcard.setAttribute('aria-pressed', 'false');
+  els.flashcard.setAttribute('aria-pressed', String(state.isFlipped));
   void els.flashcard.offsetWidth;
   els.flashcard.classList.remove('is-resetting');
 
@@ -2888,6 +2890,10 @@ function bindEvents() {
   els.setRatingMode.addEventListener('change', () => updateSettings({ ratingMode: els.setRatingMode.value }));
   els.setFontSize.addEventListener('change', () => updateSettings({ fontSize: els.setFontSize.value }));
   els.setHideMastery.addEventListener('change', () => updateSettings({ hideMastery: els.setHideMastery.checked }));
+  els.setShowAnswerDirectly.addEventListener('change', () => {
+    updateSettings({ showAnswerDirectly: els.setShowAnswerDirectly.checked });
+    renderCurrentCard();
+  });
   els.setRequeue.addEventListener('change', () => updateSettings({ requeueUnknown: els.setRequeue.checked }));
   els.setShortcuts.addEventListener('change', () => updateSettings({ showShortcuts: els.setShortcuts.checked }));
 

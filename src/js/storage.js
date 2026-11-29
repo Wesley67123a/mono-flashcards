@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS = {
   speechLang: 'auto',     // 'auto' | 'zh-TW' | 'zh-HK' | 'en-US' | 'ja-JP'
   fontSize: 'normal',     // 'normal' | 'large' | 'xlarge'
   hideMastery: false,     // hide 新卡片 / 學習中 / 已熟記 labels
+  showAnswerDirectly: false, // show back answer directly without flipping
   timerAutoNext: false,   // auto-advance to next card when countdown timer finishes
   stealthCorner: 'bottom-right', // 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
   showShortcuts: true,
