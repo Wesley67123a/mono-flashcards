@@ -98,7 +98,7 @@ export function speakText(
   const sessionId = playbackSession;
   speakingCallback = onStateChange;
 
-  const resolvedRate = Math.min(2.0, Math.max(0.35, Number(rate) || 0.85));
+  const resolvedRate = Math.min(2.0, Math.max(0.05, Number(rate) || 0.85));
   const resolvedPitch = Math.min(25, Math.max(0.01, Number(pitch) || 1.0));
   const resolvedPause = Math.max(0, Number(pauseMs) || 0);
   const voices = window.speechSynthesis.getVoices();
