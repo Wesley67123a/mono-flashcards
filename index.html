@@ -92,6 +92,15 @@
             </svg>
           </button>
 
+          <button id="btn-reader" class="icon-btn" type="button" title="閱讀 .docx 原檔（含遮擋）(W)" aria-label="閱讀 .docx 原檔" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="8" y1="13" x2="16" y2="13"/>
+              <line x1="8" y1="17" x2="13" y2="17"/>
+            </svg>
+          </button>
+
           <button id="btn-browse" class="icon-btn" type="button" title="瀏覽卡片清單 (B)" aria-label="瀏覽卡片清單">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <line x1="8" y1="6" x2="21" y2="6"/>
@@ -370,6 +379,35 @@
             <button id="btn-empty-add" class="pill-btn pill-btn-secondary" type="button">新增或上傳卡組</button>
           </div>
         </div>
+      </section>
+
+      <!-- .docx Document Reader Stage (2-column Q&A + Occlusion + Auto-Flash) -->
+      <section class="reader-stage hidden" id="reader-stage" aria-label="原檔閱讀模式">
+        <div class="reader-toolbar">
+          <div class="reader-toolbar-top">
+            <div class="reader-title-wrap">
+              <h1 class="reader-title" id="reader-title">原檔閱讀</h1>
+              <span class="reader-meta" id="reader-meta">0 章節 · 0 題</span>
+            </div>
+            <div class="reader-top-actions">
+              <button id="btn-reader-open-file" class="small-btn small-btn-secondary" type="button">開啟本機 .docx</button>
+              <button id="btn-reader-back" class="small-btn small-btn-primary" type="button">返回背卡</button>
+            </div>
+          </div>
+
+          <div class="reader-toolbar-controls">
+            <input type="search" id="reader-search" class="mono-input reader-search" placeholder="搜尋原檔題目、答案或章節..." aria-label="搜尋原檔內容" />
+            <div class="reader-occlusion-controls">
+              <button id="btn-reader-occlusion" class="chip-btn" type="button" aria-pressed="false">遮擋答案</button>
+              <button id="btn-reader-cycle-ratio" class="chip-btn hidden" type="button" title="切換遮擋比例">38%</button>
+              <button id="btn-reader-flash" class="chip-btn hidden" type="button" title="遮擋自動閃爍">閃爍</button>
+              <button id="btn-reader-reroll" class="chip-btn hidden" type="button" title="重新隨機遮擋">重抽</button>
+              <button id="btn-reader-reveal" class="chip-btn hidden" type="button" title="顯示或遮回全部">全部顯示</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="reader-doc-body" id="reader-doc-body"></div>
       </section>
     </main>
   </div>
@@ -797,26 +835,30 @@ Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學�
           <div class="tts-control-block">
             <div class="setting-row">
               <div class="setting-name">閃現停留時間：<span id="flash-duration-val">0.85秒</span></div>
-              <input type="range" id="set-flash-duration" class="mono-range" min="300" max="3000" step="50" value="850" />
+              <input type="range" id="set-flash-duration" class="mono-range" min="300" max="20000" step="100" value="850" />
             </div>
             <div class="preset-pills" id="flash-duration-presets">
-              <button class="chip-btn" data-fdur="400" type="button">0.4秒</button>
-              <button class="chip-btn" data-fdur="850" type="button">0.85秒</button>
-              <button class="chip-btn" data-fdur="1500" type="button">1.5秒</button>
-              <button class="chip-btn" data-fdur="2500" type="button">2.5秒</button>
+              <button class="chip-btn" data-fdur="500" type="button">0.5秒</button>
+              <button class="chip-btn" data-fdur="1000" type="button">1秒</button>
+              <button class="chip-btn" data-fdur="3000" type="button">3秒</button>
+              <button class="chip-btn" data-fdur="5000" type="button">5秒</button>
+              <button class="chip-btn" data-fdur="10000" type="button">10秒</button>
+              <button class="chip-btn" data-fdur="20000" type="button">20秒</button>
             </div>
           </div>
 
           <div class="tts-control-block">
             <div class="setting-row">
               <div class="setting-name">閃現間隔時間：<span id="flash-interval-val">1.6秒</span></div>
-              <input type="range" id="set-flash-interval" class="mono-range" min="800" max="5000" step="100" value="1600" />
+              <input type="range" id="set-flash-interval" class="mono-range" min="500" max="20000" step="100" value="1600" />
             </div>
             <div class="preset-pills" id="flash-interval-presets">
-              <button class="chip-btn" data-fint="1000" type="button">1.0秒</button>
-              <button class="chip-btn" data-fint="1600" type="button">1.6秒</button>
-              <button class="chip-btn" data-fint="2500" type="button">2.5秒</button>
-              <button class="chip-btn" data-fint="4000" type="button">4.0秒</button>
+              <button class="chip-btn" data-fint="1000" type="button">1秒</button>
+              <button class="chip-btn" data-fint="2000" type="button">2秒</button>
+              <button class="chip-btn" data-fint="5000" type="button">5秒</button>
+              <button class="chip-btn" data-fint="10000" type="button">10秒</button>
+              <button class="chip-btn" data-fint="15000" type="button">15秒</button>
+              <button class="chip-btn" data-fint="20000" type="button">20秒</button>
             </div>
           </div>
         </section>

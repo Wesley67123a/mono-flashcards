@@ -119,6 +119,12 @@ const state = {
   occlusionFlashTimer: null,
   occlusionPeekTimer: null,
 
+  // .docx Reader Mode state
+  viewMode: 'study', // 'study' | 'reader'
+  readerSearch: '',
+  readerSeed: 101,
+  readerRevealedAll: false,
+
   // Countdown timer state (1 / 3 / 5 min)
   timer: {
     durationSec: 0,
@@ -155,6 +161,7 @@ const els = {
   btnOcclusion: $('btn-occlusion'),
   btnShuffle: $('btn-shuffle'),
   btnReverse: $('btn-reverse'),
+  btnReader: $('btn-reader'),
   btnBrowse: $('btn-browse'),
   btnTheme: $('btn-theme'),
   iconMoon: $('icon-theme-moon'),
@@ -168,6 +175,18 @@ const els = {
   studyStage: $('study-stage'),
   completeStage: $('complete-stage'),
   emptyStage: $('empty-stage'),
+  readerStage: $('reader-stage'),
+  readerTitle: $('reader-title'),
+  readerMeta: $('reader-meta'),
+  btnReaderOpenFile: $('btn-reader-open-file'),
+  btnReaderBack: $('btn-reader-back'),
+  readerSearch: $('reader-search'),
+  btnReaderOcclusion: $('btn-reader-occlusion'),
+  btnReaderCycleRatio: $('btn-reader-cycle-ratio'),
+  btnReaderFlash: $('btn-reader-flash'),
+  btnReaderReroll: $('btn-reader-reroll'),
+  btnReaderReveal: $('btn-reader-reveal'),
+  readerDocBody: $('reader-doc-body'),
 
   sourceLabel: $('source-label'),
   cardMetaDot: $('card-meta-dot'),
@@ -357,6 +376,9 @@ function renderCardMarkdown(raw) {
       if (/^\*[^*\s].*[^*]$/.test(trimmed) && !/\*[^*]+\*/.test(trimmed)) {
         return `<span class="card-citation">${escapeHtml(trimmed.slice(1).trim())}</span>`;
       }
+      if (trimmed.startsWith('^')) {
+        return `<span class="card-note-line">${renderInlineMarkdown(line)}</span>`;
+      }
       return renderInlineMarkdown(line);
     })
     .join('\n');
@@ -375,7 +397,7 @@ function seededFraction(seed, index) {
 
 /**
  * Render answer text with random keyword occlusion (Cloze blanks).
- * Preserves citations, mark numbers like (1), bullets, and short function words.
+ * Never occludes ^ note lines, * citations, mark numbers like (1), or short function words.
  */
 function renderAnswerWithOcclusion(raw, seed, ratio, revealedAll) {
   if (revealedAll) {
@@ -389,6 +411,9 @@ function renderAnswerWithOcclusion(raw, seed, ratio, revealedAll) {
     const trimmed = line.trim();
     if (/^\*[^*\s].*[^*]$/.test(trimmed) && !/\*[^*]+\*/.test(trimmed)) {
       return `<span class="card-citation">${escapeHtml(trimmed.slice(1).trim())}</span>`;
+    }
+    if (trimmed.startsWith('^')) {
+      return `<span class="card-note-line">${renderInlineMarkdown(line)}</span>`;
     }
 
     const fullBlind = ratio >= 0.99;
@@ -566,21 +591,40 @@ function applySettingsToUI() {
   els.setOcclusionRandomFlash.checked = Boolean(s.occlusionRandomFlash);
   els.btnFlashOcclusion.classList.toggle('active', Boolean(s.occlusionAutoFlash));
 
+  // Reader toolbar occlusion state
+  const occOn = Boolean(s.answerOcclusion);
+  const ratioPct = `${Math.round(Number(s.occlusionRatio ?? 0.38) * 100)}%`;
+  els.btnReaderOcclusion.classList.toggle('active', occOn);
+  els.btnReaderOcclusion.setAttribute('aria-pressed', String(occOn));
+  els.btnReaderCycleRatio.classList.toggle('hidden', !occOn);
+  els.btnReaderCycleRatio.textContent = ratioPct;
+  els.btnReaderFlash.classList.toggle('hidden', !occOn);
+  els.btnReaderFlash.classList.toggle('active', Boolean(s.occlusionAutoFlash));
+  els.btnReaderReroll.classList.toggle('hidden', !occOn);
+  els.btnReaderReveal.classList.toggle('hidden', !occOn);
+  els.btnReader.classList.toggle('active', state.viewMode === 'reader');
+  els.btnReader.setAttribute('aria-pressed', String(state.viewMode === 'reader'));
+
   const fCount = String(s.occlusionFlashCount ?? '2');
   els.flashCountPresets.querySelectorAll('.chip-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.fcount === fCount);
   });
 
+  const formatSec = (ms) => {
+    const sec = ms / 1000;
+    return sec >= 10 || Number.isInteger(sec) ? `${sec}秒` : `${sec.toFixed(1)}秒`;
+  };
+
   const fDur = Number(s.occlusionFlashDurationMs ?? 850);
   els.setFlashDuration.value = String(fDur);
-  els.flashDurationVal.textContent = `${(fDur / 1000).toFixed(2).replace(/0$/, '')}秒`;
+  els.flashDurationVal.textContent = formatSec(fDur);
   els.flashDurationPresets.querySelectorAll('.chip-btn').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.fdur) === fDur);
   });
 
   const fInt = Number(s.occlusionFlashIntervalMs ?? 1600);
   els.setFlashInterval.value = String(fInt);
-  els.flashIntervalVal.textContent = `${(fInt / 1000).toFixed(1)}秒`;
+  els.flashIntervalVal.textContent = formatSec(fInt);
   els.flashIntervalPresets.querySelectorAll('.chip-btn').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.fint) === fInt);
   });
@@ -783,57 +827,63 @@ function updateProgressBar() {
 
 function stopOcclusionFlashLoop() {
   if (state.occlusionFlashTimer) {
-    clearInterval(state.occlusionFlashTimer);
+    clearTimeout(state.occlusionFlashTimer);
     state.occlusionFlashTimer = null;
   }
   if (state.occlusionPeekTimer) {
     clearTimeout(state.occlusionPeekTimer);
     state.occlusionPeekTimer = null;
   }
-  els.cardBackContent?.querySelectorAll('.occlude-mask.is-flashing').forEach((el) => {
+  document.querySelectorAll('.occlude-mask.is-flashing').forEach((el) => {
     el.classList.remove('is-flashing');
   });
 }
 
-function triggerOcclusionFlashOnce() {
-  const masks = Array.from(els.cardBackContent.querySelectorAll('.occlude-mask:not(.is-revealed)'));
-  if (!masks.length) return;
-
-  let targets = masks;
-  const fCount = String(state.settings.occlusionFlashCount ?? '2');
-  if (state.settings.occlusionRandomFlash && fCount !== 'all') {
-    const count = fCount === 'half'
-      ? Math.max(1, Math.ceil(masks.length / 2))
-      : Math.min(masks.length, Math.max(1, Number(fCount) || 2));
-    const picked = new Set();
-    while (picked.size < count && picked.size < masks.length) {
-      picked.add(masks[Math.floor(Math.random() * masks.length)]);
-    }
-    targets = Array.from(picked);
-  }
-
-  const durationMs = Math.max(250, Number(state.settings.occlusionFlashDurationMs ?? 850));
-  targets.forEach((el) => el.classList.add('is-flashing'));
-  if (state.occlusionPeekTimer) clearTimeout(state.occlusionPeekTimer);
-  state.occlusionPeekTimer = setTimeout(() => {
-    targets.forEach((el) => el.classList.remove('is-flashing'));
-  }, durationMs);
+function getActiveFlashContainer() {
+  return state.viewMode === 'reader' ? els.readerDocBody : els.cardBackContent;
 }
 
 function syncOcclusionFlashLoop() {
   stopOcclusionFlashLoop();
+  const inStudyBack = state.viewMode === 'study' && state.isFlipped && !state.occlusionRevealedAll;
+  const inReader = state.viewMode === 'reader' && !state.readerRevealedAll;
   const shouldRun =
     Boolean(state.settings.answerOcclusion) &&
     Boolean(state.settings.occlusionAutoFlash) &&
-    state.isFlipped &&
-    !state.occlusionRevealedAll;
+    (inStudyBack || inReader);
   if (!shouldRun) return;
 
-  const durationMs = Math.max(250, Number(state.settings.occlusionFlashDurationMs ?? 850));
-  const rawInterval = Math.max(600, Number(state.settings.occlusionFlashIntervalMs ?? 1600));
-  const intervalMs = Math.max(rawInterval, durationMs + 250);
-  state.occlusionPeekTimer = setTimeout(triggerOcclusionFlashOnce, 300);
-  state.occlusionFlashTimer = setInterval(triggerOcclusionFlashOnce, intervalMs);
+  const scheduleCycle = (initialDelay = 300) => {
+    state.occlusionFlashTimer = setTimeout(() => {
+      const container = getActiveFlashContainer();
+      const masks = Array.from(container?.querySelectorAll('.occlude-mask:not(.is-revealed)') || []);
+      if (!masks.length) return;
+
+      let targets = masks;
+      const fCount = String(state.settings.occlusionFlashCount ?? '2');
+      if (state.settings.occlusionRandomFlash && fCount !== 'all') {
+        const count = fCount === 'half'
+          ? Math.max(1, Math.ceil(masks.length / 2))
+          : Math.min(masks.length, Math.max(1, Number(fCount) || 2));
+        const picked = new Set();
+        while (picked.size < count && picked.size < masks.length) {
+          picked.add(masks[Math.floor(Math.random() * masks.length)]);
+        }
+        targets = Array.from(picked);
+      }
+
+      const durationMs = Math.max(300, Number(state.settings.occlusionFlashDurationMs ?? 850));
+      const intervalMs = Math.max(400, Number(state.settings.occlusionFlashIntervalMs ?? 1600));
+
+      targets.forEach((el) => el.classList.add('is-flashing'));
+      state.occlusionPeekTimer = setTimeout(() => {
+        targets.forEach((el) => el.classList.remove('is-flashing'));
+        scheduleCycle(intervalMs);
+      }, durationMs);
+    }, initialDelay);
+  };
+
+  scheduleCycle(300);
 }
 
 function renderAnswerFaceOnly(card) {
@@ -863,6 +913,115 @@ function renderAnswerFaceOnly(card) {
   }
 
   syncOcclusionFlashLoop();
+}
+
+function renderReaderView() {
+  const deck = getActiveDeck();
+  if (!deck) {
+    els.readerTitle.textContent = '尚未載入卡組 / .docx';
+    els.readerMeta.textContent = '0 題';
+    els.readerDocBody.innerHTML = '<p class="helper-note">請點擊上方「開啟本機 .docx」或於設置選擇卡組。</p>';
+    return;
+  }
+
+  const query = state.readerSearch.trim().toLowerCase();
+  const scoped = deck.cards.filter((c) => {
+    if (state.chapterFilter !== 'all' && c.section !== state.chapterFilter) return false;
+    if (query) {
+      const hay = `${c.section || ''}\n${c.front}\n${c.back}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  // Group into chapters preserving order
+  const groups = [];
+  const groupMap = new Map();
+  for (const card of scoped) {
+    const key = card.section || deck.title;
+    if (!groupMap.has(key)) {
+      const grp = { title: key, cards: [] };
+      groupMap.set(key, grp);
+      groups.push(grp);
+    }
+    groupMap.get(key).cards.push(card);
+  }
+
+  els.readerTitle.textContent = deck.title;
+  els.readerMeta.textContent = `${groups.length} 個章節 · ${scoped.length} 題`;
+  els.btnReaderReveal.textContent = state.readerRevealedAll ? '恢復遮擋' : '全部顯示';
+
+  if (!groups.length) {
+    els.readerDocBody.innerHTML = '<p class="helper-note">找不到符合搜尋條件的題目。</p>';
+    stopOcclusionFlashLoop();
+    return;
+  }
+
+  const occOn = Boolean(state.settings.answerOcclusion);
+  const ratio = Number(state.settings.occlusionRatio ?? 0.38);
+  const reversed = Boolean(state.settings.reverseSides);
+
+  els.readerDocBody.innerHTML = groups
+    .map((grp) => {
+      const rowsHtml = grp.cards
+        .map((card, idx) => {
+          const qText = reversed ? card.back : card.front;
+          const aText = reversed ? card.front : card.back;
+          const cardSeed = (state.readerSeed + card.id.length * 97 + idx * 31) >>> 0;
+          const answerHtml = occOn
+            ? renderAnswerWithOcclusion(aText, cardSeed, ratio, state.readerRevealedAll)
+            : renderCardMarkdown(aText);
+          return `
+            <div class="reader-row">
+              <div class="reader-cell reader-cell-q">
+                <div>${renderCardMarkdown(qText)}</div>
+                <div class="reader-row-tools">
+                  <button class="card-mini-btn" data-reader-study="${escapeHtml(card.id)}" type="button">從這題背 ↗</button>
+                </div>
+              </div>
+              <div class="reader-cell reader-cell-a">${answerHtml}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      return `
+        <article class="reader-chapter">
+          <div class="reader-chapter-head">
+            <h2 class="reader-chapter-title">${escapeHtml(grp.title)}</h2>
+            <span class="reader-chapter-count">${grp.cards.length} 題</span>
+          </div>
+          <div class="reader-table">${rowsHtml}</div>
+        </article>
+      `;
+    })
+    .join('');
+
+  syncOcclusionFlashLoop();
+}
+
+function enterReaderMode() {
+  stopSpeaking();
+  state.viewMode = 'reader';
+  state.readerRevealedAll = false;
+  els.studyStage.classList.add('hidden');
+  els.completeStage.classList.add('hidden');
+  els.emptyStage.classList.add('hidden');
+  els.readerStage.classList.remove('hidden');
+  applySettingsToUI();
+  renderReaderView();
+}
+
+function exitReaderMode({ cardId = '' } = {}) {
+  stopOcclusionFlashLoop();
+  state.viewMode = 'study';
+  els.readerStage.classList.add('hidden');
+  applySettingsToUI();
+  if (cardId) {
+    jumpToCardInSession(cardId);
+  } else {
+    startSession({ resumeCardId: state.settings.lastCardId || '' });
+  }
 }
 
 function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
@@ -1702,9 +1861,14 @@ async function importLocalFiles(fileList) {
     state.activeDeckId = lastDeck.id;
     state.studyFilter = 'all';
     state.chapterFilter = 'all';
+    updateSettings({ lastDeckId: lastDeck.id, lastChapterFilter: 'all', lastStudyFilter: 'all', lastCardId: '' });
     renderDeckListInSettings();
     closeOverlays();
-    startSession();
+    if (state.viewMode === 'reader') {
+      renderReaderView();
+    } else {
+      startSession();
+    }
     showToast(`已匯入 ${importedCount} 份卡組`);
   }
 }
@@ -1833,7 +1997,12 @@ function bindEvents() {
     state.chapterFilter = item.dataset.pickChapter;
     updateSettings({ lastChapterFilter: state.chapterFilter, lastCardId: '' });
     closeOverlays();
-    startSession();
+    if (state.viewMode === 'reader') {
+      syncTopbarFiltersUI(getActiveDeck());
+      renderReaderView();
+    } else {
+      startSession();
+    }
   });
 
   // In-page Study Filter Popover
@@ -1855,7 +2024,11 @@ function bindEvents() {
     state.studyFilter = item.dataset.filter;
     updateSettings({ lastStudyFilter: state.studyFilter, lastCardId: '' });
     closeFilterPopover();
-    startSession();
+    if (state.viewMode === 'reader') {
+      exitReaderMode();
+    } else {
+      startSession();
+    }
   });
 
   // In-page 1 / 3 / 5-min Countdown Timer Popover
@@ -1900,10 +2073,15 @@ function bindEvents() {
   els.btnOcclusion.addEventListener('click', () => {
     const next = !state.settings.answerOcclusion;
     updateSettings({ answerOcclusion: next });
-    const item = getCurrentItem();
-    if (item) {
-      state.occlusionRevealedAll = false;
-      renderAnswerFaceOnly(item.card);
+    if (state.viewMode === 'reader') {
+      state.readerRevealedAll = false;
+      renderReaderView();
+    } else {
+      const item = getCurrentItem();
+      if (item) {
+        state.occlusionRevealedAll = false;
+        renderAnswerFaceOnly(item.card);
+      }
     }
     showToast(next ? '已開啟答案隨機遮擋' : '已關閉答案隨機遮擋', 1600);
   });
@@ -1911,15 +2089,28 @@ function bindEvents() {
   els.btnShuffle.addEventListener('click', () => {
     const next = !state.settings.shuffle;
     updateSettings({ shuffle: next });
-    startSession();
+    if (state.viewMode === 'reader') exitReaderMode();
+    else startSession();
     showToast(next ? '已開啟隨機亂序' : '已切換回原始順序', 1500);
   });
 
   els.btnReverse.addEventListener('click', () => {
     const next = !state.settings.reverseSides;
     updateSettings({ reverseSides: next });
-    renderCurrentCard({ animateEnter: false });
+    if (state.viewMode === 'reader') {
+      renderReaderView();
+    } else {
+      renderCurrentCard({ animateEnter: false });
+    }
     showToast(next ? '已反轉：先看答案猜題目' : '已恢復：先看題目猜答案', 1600);
+  });
+
+  els.btnReader.addEventListener('click', () => {
+    if (state.viewMode === 'reader') {
+      exitReaderMode();
+    } else {
+      enterReaderMode();
+    }
   });
 
   els.btnBrowse.addEventListener('click', () => {
@@ -1935,6 +2126,53 @@ function bindEvents() {
 
   els.btnSettings.addEventListener('click', () => {
     openSettings(state.settingsTab || 'decks');
+  });
+
+  // .docx Document Reader Toolbar & Interactions
+  els.btnReaderBack.addEventListener('click', () => exitReaderMode());
+  els.btnReaderOpenFile.addEventListener('click', () => els.fileInput.click());
+
+  els.readerSearch.addEventListener('input', () => {
+    state.readerSearch = els.readerSearch.value;
+    renderReaderView();
+  });
+
+  els.btnReaderOcclusion.addEventListener('click', () => {
+    els.btnOcclusion.click();
+  });
+
+  els.btnReaderCycleRatio.addEventListener('click', () => {
+    els.btnCycleOcclusion.click();
+  });
+
+  els.btnReaderFlash.addEventListener('click', () => {
+    const next = !state.settings.occlusionAutoFlash;
+    updateSettings({ occlusionAutoFlash: next });
+    syncOcclusionFlashLoop();
+    showToast(next ? '已開啟遮擋自動閃爍' : '已關閉遮擋自動閃爍', 1400);
+  });
+
+  els.btnReaderReroll.addEventListener('click', () => {
+    state.readerSeed = (state.readerSeed + 7919) >>> 0;
+    state.readerRevealedAll = false;
+    renderReaderView();
+  });
+
+  els.btnReaderReveal.addEventListener('click', () => {
+    state.readerRevealedAll = !state.readerRevealedAll;
+    renderReaderView();
+  });
+
+  els.readerDocBody.addEventListener('click', (e) => {
+    const mask = e.target.closest('.occlude-mask');
+    if (mask) {
+      mask.classList.toggle('is-revealed');
+      return;
+    }
+    const studyBtn = e.target.closest('[data-reader-study]');
+    if (studyBtn) {
+      exitReaderMode({ cardId: studyBtn.dataset.readerStudy });
+    }
   });
 
   // Flashcard & Occlusion interactions
@@ -1962,8 +2200,13 @@ function bindEvents() {
     const next = OCCLUSION_STEPS[(idx + 1) % OCCLUSION_STEPS.length];
     updateSettings({ occlusionRatio: next });
     state.occlusionRevealedAll = false;
-    const item = getCurrentItem();
-    if (item) renderAnswerFaceOnly(item.card);
+    state.readerRevealedAll = false;
+    if (state.viewMode === 'reader') {
+      renderReaderView();
+    } else {
+      const item = getCurrentItem();
+      if (item) renderAnswerFaceOnly(item.card);
+    }
     showToast(`遮擋比例：${Math.round(next * 100)}%`, 1200);
   });
 
@@ -2077,7 +2320,12 @@ function bindEvents() {
   els.btnStudyAllDecks.addEventListener('click', () => {
     state.activeDeckId = ALL_DECKS_ID;
     closeOverlays();
-    startSession();
+    if (state.viewMode === 'reader') {
+      syncTopbarFiltersUI(getActiveDeck());
+      renderReaderView();
+    } else {
+      startSession();
+    }
   });
 
   els.deckList.addEventListener('click', (e) => {
@@ -2092,7 +2340,12 @@ function bindEvents() {
         state.activeDeckId = getAllDecks()[0]?.id || '';
       }
       renderDeckListInSettings();
-      startSession();
+      if (state.viewMode === 'reader') {
+        syncTopbarFiltersUI(getActiveDeck());
+        renderReaderView();
+      } else {
+        startSession();
+      }
       showToast('已刪除本機卡組');
       return;
     }
@@ -2100,8 +2353,15 @@ function bindEvents() {
     const item = e.target.closest('[data-select-deck]');
     if (!item) return;
     state.activeDeckId = item.dataset.selectDeck;
+    state.chapterFilter = 'all';
+    updateSettings({ lastDeckId: state.activeDeckId, lastChapterFilter: 'all', lastCardId: '' });
     closeOverlays();
-    startSession();
+    if (state.viewMode === 'reader') {
+      syncTopbarFiltersUI(getActiveDeck());
+      renderReaderView();
+    } else {
+      startSession();
+    }
   });
 
   // Card browser drawer
@@ -2281,10 +2541,15 @@ function bindEvents() {
 
   els.setOcclusion.addEventListener('change', () => {
     updateSettings({ answerOcclusion: els.setOcclusion.checked });
-    const item = getCurrentItem();
-    if (item) {
-      state.occlusionRevealedAll = false;
-      renderAnswerFaceOnly(item.card);
+    if (state.viewMode === 'reader') {
+      state.readerRevealedAll = false;
+      renderReaderView();
+    } else {
+      const item = getCurrentItem();
+      if (item) {
+        state.occlusionRevealedAll = false;
+        renderAnswerFaceOnly(item.card);
+      }
     }
   });
 
@@ -2292,9 +2557,14 @@ function bindEvents() {
     const btn = e.target.closest('[data-ratio]');
     if (!btn) return;
     updateSettings({ occlusionRatio: Number(btn.dataset.ratio) });
-    const item = getCurrentItem();
-    if (item && state.settings.answerOcclusion) {
-      renderAnswerFaceOnly(item.card);
+    if (state.viewMode === 'reader') {
+      state.readerRevealedAll = false;
+      renderReaderView();
+    } else {
+      const item = getCurrentItem();
+      if (item && state.settings.answerOcclusion) {
+        renderAnswerFaceOnly(item.card);
+      }
     }
   });
 
@@ -2529,6 +2799,9 @@ function bindEvents() {
     } else if (key === 'v') {
       e.preventDefault();
       els.btnReverse.click();
+    } else if (key === 'w') {
+      e.preventDefault();
+      els.btnReader.click();
     } else if (key === 'b') {
       e.preventDefault();
       els.btnBrowse.click();
