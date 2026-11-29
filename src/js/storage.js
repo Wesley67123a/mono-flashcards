@@ -36,7 +36,10 @@ export const DEFAULT_SETTINGS = {
   githubRepo: '',
   githubBranch: 'main',
   githubFolder: 'decks',
-  lastDeckId: ''
+  lastDeckId: '',
+  lastChapterFilter: 'all',
+  lastStudyFilter: 'all',
+  lastCardId: ''
 };
 
 function safeRead(key, fallback) {

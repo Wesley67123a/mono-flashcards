@@ -656,7 +656,7 @@ function filterCards(cards, filterMode, chapterMode = 'all') {
   });
 }
 
-function startSession({ customCards = null, forceShuffle = null } = {}) {
+function startSession({ customCards = null, forceShuffle = null, resumeCardId = '' } = {}) {
   stopSpeaking();
   const deck = getActiveDeck();
   if (!deck) {
@@ -668,8 +668,9 @@ function startSession({ customCards = null, forceShuffle = null } = {}) {
 
   const deckChanged = state.activeDeckId !== deck.id;
   state.activeDeckId = deck.id;
-  if (deckChanged) {
+  if (deckChanged && !resumeCardId) {
     state.chapterFilter = 'all';
+    updateSettings({ lastChapterFilter: 'all' });
   }
   if (state.settings.lastDeckId !== deck.id) {
     updateSettings({ lastDeckId: deck.id });
@@ -681,9 +682,22 @@ function startSession({ customCards = null, forceShuffle = null } = {}) {
   const shouldShuffle = forceShuffle !== null ? forceShuffle : state.settings.shuffle;
   const ordered = shouldShuffle ? shuffleArray(baseCards) : [...baseCards];
 
-  state.queue = ordered.map((card) => ({ card, isRetry: false }));
+  let resumeIdx = -1;
+  if (resumeCardId && !shouldShuffle) {
+    resumeIdx = ordered.findIndex((c) => c.id === resumeCardId);
+  }
+
+  if (resumeIdx > 0) {
+    state.prevStack = ordered.slice(0, resumeIdx).map((card) => ({ card, isRetry: false }));
+    state.queue = ordered.slice(resumeIdx).map((card) => ({ card, isRetry: false }));
+    state.completedIds = new Set(ordered.slice(0, resumeIdx).map((c) => c.id));
+  } else {
+    state.prevStack = [];
+    state.queue = ordered.map((card) => ({ card, isRetry: false }));
+    state.completedIds = new Set();
+  }
+
   state.sessionTotal = ordered.length;
-  state.completedIds = new Set();
   state.missedIds = new Set();
   state.firstSeenIds = new Set();
   state.firstTryKnownIds = new Set();
@@ -691,7 +705,6 @@ function startSession({ customCards = null, forceShuffle = null } = {}) {
   state.hintRevealed = false;
   state.isAnimatingAdvance = false;
   state.undoStack = [];
-  state.prevStack = [];
 
   if (state.queue.length === 0) {
     const filterMessages = {
@@ -830,6 +843,10 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   }
 
   const { card, isRetry } = item;
+  if (state.settings.lastCardId !== card.id) {
+    state.settings.lastCardId = card.id;
+    saveSettings(state.settings);
+  }
   const progress = getProgress(card.id);
   const reversed = state.settings.reverseSides;
   const frontText = reversed ? card.back : card.front;
@@ -1457,8 +1474,11 @@ async function initialLoadDecks() {
     state.activeDeckId = all[0]?.id || '';
   }
 
+  state.studyFilter = state.settings.lastStudyFilter || 'all';
+  state.chapterFilter = state.settings.lastChapterFilter || 'all';
+
   renderDeckListInSettings();
-  startSession();
+  startSession({ resumeCardId: state.settings.lastCardId || '' });
 }
 
 // ============================================================================
@@ -1779,6 +1799,7 @@ function bindEvents() {
     const item = e.target.closest('[data-pick-chapter]');
     if (!item) return;
     state.chapterFilter = item.dataset.pickChapter;
+    updateSettings({ lastChapterFilter: state.chapterFilter, lastCardId: '' });
     closeOverlays();
     startSession();
   });
@@ -1800,6 +1821,7 @@ function bindEvents() {
     const item = e.target.closest('[data-filter]');
     if (!item) return;
     state.studyFilter = item.dataset.filter;
+    updateSettings({ lastStudyFilter: state.studyFilter, lastCardId: '' });
     closeFilterPopover();
     startSession();
   });
