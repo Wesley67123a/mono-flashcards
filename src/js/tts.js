@@ -99,7 +99,7 @@ export function speakText(
   speakingCallback = onStateChange;
 
   const resolvedRate = Math.min(2.0, Math.max(0.35, Number(rate) || 0.85));
-  const resolvedPitch = Math.min(2.0, Math.max(0.5, Number(pitch) || 1.0));
+  const resolvedPitch = Math.min(10, Math.max(0.1, Number(pitch) || 1.0));
   const resolvedPause = Math.max(0, Number(pauseMs) || 0);
   const voices = window.speechSynthesis.getVoices();
 
