@@ -280,6 +280,9 @@ const els = {
   setSpeechPitch: $('set-speech-pitch'),
   speechPitchVal: $('speech-pitch-val'),
   pitchPresets: $('pitch-presets'),
+  setProtectBgAudio: $('set-protect-bg-audio'),
+  setSpeechVolume: $('set-speech-volume'),
+  speechVolumeVal: $('speech-volume-val'),
   pausePresets: $('pause-presets'),
   btnTestTts: $('btn-test-tts'),
   setAutoSpeakFront: $('set-auto-speak-front'),
@@ -559,6 +562,15 @@ function applySettingsToUI() {
   els.pitchPresets.querySelectorAll('.chip-btn').forEach((btn) => {
     btn.classList.toggle('active', Math.abs(Number(btn.dataset.pitch) - pitch) < 0.03);
   });
+
+  const vol = Number(s.speechVolume ?? 1.0);
+  els.setSpeechVolume.value = String(vol);
+  els.speechVolumeVal.textContent = `${Math.round(vol * 100)}%`;
+
+  els.setProtectBgAudio.checked = Boolean(s.protectBgAudio);
+  const showTtsIcons = isTtsSupported() && !s.protectBgAudio;
+  els.btnTtsFront.classList.toggle('hidden', !showTtsIcons);
+  els.btnTtsBack.classList.toggle('hidden', !showTtsIcons);
 
   const pauseMs = Number(s.speechPauseMs ?? 380);
   els.pausePresets.querySelectorAll('.chip-btn').forEach((btn) => {
@@ -844,12 +856,12 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   els.srsInt4.textContent = previewIntervalLabel(progress, 4);
 
   // TTS button visibility
-  const ttsOk = isTtsSupported();
-  els.btnTtsFront.classList.toggle('hidden', !ttsOk);
-  els.btnTtsBack.classList.toggle('hidden', !ttsOk);
+  const showTts = isTtsSupported() && !state.settings.protectBgAudio;
+  els.btnTtsFront.classList.toggle('hidden', !showTts);
+  els.btnTtsBack.classList.toggle('hidden', !showTts);
 
-  if (autoSpeak && ttsOk) {
-    speakCurrentSide();
+  if (autoSpeak && showTts) {
+    speakCurrentSide(false);
   }
 }
 
@@ -860,8 +872,8 @@ function flipCard() {
   els.flashcard.classList.toggle('is-flipped', state.isFlipped);
   els.flashcard.setAttribute('aria-pressed', String(state.isFlipped));
 
-  if (state.isFlipped && state.settings.autoSpeakBack && isTtsSupported()) {
-    speakCurrentSide();
+  if (state.isFlipped && state.settings.autoSpeakBack && isTtsSupported() && !state.settings.protectBgAudio) {
+    speakCurrentSide(false);
   }
 }
 
@@ -873,7 +885,13 @@ function revealHint() {
   els.cardHintText.classList.remove('hidden');
 }
 
-function speakCurrentSide() {
+function speakCurrentSide(manualTrigger = true) {
+  if (state.settings.protectBgAudio) {
+    if (manualTrigger) {
+      showToast('已開啟「聽歌保護模式」，不會發聲中斷背景音樂', 2000);
+    }
+    return;
+  }
   const item = getCurrentItem();
   if (!item || !isTtsSupported()) return;
   const reversed = state.settings.reverseSides;
@@ -888,6 +906,7 @@ function speakCurrentSide() {
     rate: state.settings.speechRate,
     pitch: state.settings.speechPitch,
     pauseMs: state.settings.speechPauseMs,
+    volume: state.settings.speechVolume,
     onStateChange: (speaking) => {
       els.btnTtsFront.classList.remove('is-speaking');
       els.btnTtsBack.classList.remove('is-speaking');
@@ -1028,6 +1047,7 @@ function formatTimer(sec) {
 }
 
 function playTimerChime() {
+  if (state.settings.protectBgAudio) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -2141,6 +2161,17 @@ function bindEvents() {
     updateSettings({ speechPitch: Number(btn.dataset.pitch) });
   });
 
+  els.setProtectBgAudio.addEventListener('change', () => {
+    const enabled = els.setProtectBgAudio.checked;
+    if (enabled) stopSpeaking();
+    updateSettings({ protectBgAudio: enabled });
+    showToast(enabled ? '已開啟聽歌保護：網頁將保持完全靜音' : '已恢復網頁語音功能', 2200);
+  });
+
+  els.setSpeechVolume.addEventListener('input', () => {
+    updateSettings({ speechVolume: Number(els.setSpeechVolume.value) });
+  });
+
   els.pausePresets.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pause]');
     if (!btn) return;
@@ -2148,6 +2179,10 @@ function bindEvents() {
   });
 
   els.btnTestTts.addEventListener('click', () => {
+    if (state.settings.protectBgAudio) {
+      showToast('目前已開啟「聽歌保護模式」，請先關閉再試聽語音', 2400);
+      return;
+    }
     if (!isTtsSupported()) {
       showToast('此瀏覽器不支援語音朗讀');
       return;
@@ -2160,7 +2195,8 @@ function bindEvents() {
       lang: state.settings.speechLang,
       rate: state.settings.speechRate,
       pitch: state.settings.speechPitch,
-      pauseMs: state.settings.speechPauseMs
+      pauseMs: state.settings.speechPauseMs,
+      volume: state.settings.speechVolume
     });
   });
 

@@ -23,6 +23,8 @@ export const DEFAULT_SETTINGS = {
   speechRate: 0.85,
   speechPitch: 1.0,
   speechPauseMs: 380,     // rhythm pause between sentences/lines in ms
+  speechVolume: 1.0,      // 0.0 - 1.0
+  protectBgAudio: false,  // mute all TTS & timer chimes so iOS YouTube Music is never interrupted
   speechLang: 'auto',     // 'auto' | 'zh-TW' | 'zh-HK' | 'en-US' | 'ja-JP'
   fontSize: 'normal',     // 'normal' | 'large' | 'xlarge'
   showShortcuts: true,

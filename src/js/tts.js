@@ -86,9 +86,11 @@ export function stopSpeaking() {
 
 export function speakText(
   rawText,
-  { lang = 'auto', rate = 0.85, pitch = 1.0, pauseMs = 380, onStateChange = null } = {}
+  { lang = 'auto', rate = 0.85, pitch = 1.0, pauseMs = 380, volume = 1.0, onStateChange = null } = {}
 ) {
   if (!isTtsSupported()) return false;
+  const resolvedVolume = Math.min(1.0, Math.max(0.0, Number(volume ?? 1.0)));
+  if (resolvedVolume <= 0) return false;
   const segments = splitIntoSegments(rawText);
   if (!segments.length) return false;
 
@@ -128,6 +130,7 @@ export function speakText(
     utter.lang = segLang;
     utter.rate = resolvedRate;
     utter.pitch = resolvedPitch;
+    utter.volume = resolvedVolume;
 
     const voice = pickVoice(segLang);
     if (voice) utter.voice = voice;
