@@ -224,11 +224,15 @@ const els = {
   btnRevealOcclusion: $('btn-reveal-occlusion'),
   btnStarFront: $('btn-star-front'),
   btnStarBack: $('btn-star-back'),
+  btnTranslateFront: $('btn-translate-front'),
+  btnTranslateBack: $('btn-translate-back'),
   btnTtsFront: $('btn-tts-front'),
   btnTtsBack: $('btn-tts-back'),
   cardFrontContent: $('card-front-content'),
+  cardFrontTranslation: $('card-front-translation'),
   cardBackQuestion: $('card-back-question'),
   cardBackContent: $('card-back-content'),
+  cardBackTranslation: $('card-back-translation'),
   cardHintWrap: $('card-hint-wrap'),
   btnHint: $('btn-hint'),
   cardHintText: $('card-hint-text'),
@@ -1158,6 +1162,12 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   // Front & Back content
   els.cardFrontContent.className = `card-content ${getCardSizeClass(frontText)}`;
   els.cardFrontContent.innerHTML = renderCardMarkdown(frontText);
+  els.cardFrontTranslation.classList.add('hidden');
+  els.cardFrontTranslation.textContent = '';
+  els.cardBackTranslation.classList.add('hidden');
+  els.cardBackTranslation.textContent = '';
+  els.btnTranslateFront.setAttribute('aria-pressed', 'false');
+  els.btnTranslateBack.setAttribute('aria-pressed', 'false');
 
   if (frontText) {
     const qLabel = reversed ? '答案面' : '問題';
@@ -2054,6 +2064,80 @@ function setupTouchGestures() {
   });
 }
 
+const translationCache = new Map();
+
+async function translateText(text) {
+  const clean = String(text || '').trim();
+  if (!clean) return '';
+
+  const cjkCount = (clean.match(/[\u4e00-\u9fff]/g) || []).length;
+  const isMostlyChinese = cjkCount > clean.length * 0.2;
+  const targetLang = isMostlyChinese ? 'en' : 'zh-TW';
+  const sourceLang = isMostlyChinese ? 'zh-TW' : 'en';
+  const cacheKey = `${targetLang}:${clean}`;
+
+  if (translationCache.has(cacheKey)) {
+    return translationCache.get(cacheKey);
+  }
+
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(clean)}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = await res.json();
+      const translated = Array.isArray(data?.[0])
+        ? data[0].map((seg) => seg?.[0] || '').join('')
+        : '';
+      if (translated) {
+        translationCache.set(cacheKey, translated);
+        return translated;
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+
+  const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 500))}&langpair=${sourceLang}|${targetLang}`;
+  const res = await fetch(mmUrl);
+  if (!res.ok) throw new Error('Translation failed');
+  const data = await res.json();
+  const translated = data?.responseData?.translatedText || '';
+  if (!translated) throw new Error('Empty translation');
+  translationCache.set(cacheKey, translated);
+  return translated;
+}
+
+async function toggleCardTranslation(side) {
+  const card = state.queue[state.currentIndex];
+  if (!card) return;
+
+  const isFront = side === 'front';
+  const box = isFront ? els.cardFrontTranslation : els.cardBackTranslation;
+  const btn = isFront ? els.btnTranslateFront : els.btnTranslateBack;
+
+  if (!box.classList.contains('hidden')) {
+    box.classList.add('hidden');
+    btn.setAttribute('aria-pressed', 'false');
+    return;
+  }
+
+  const reversed = state.settings.reverseSides;
+  const rawText = isFront
+    ? (reversed ? card.back : card.front)
+    : (reversed ? card.front : card.back);
+
+  box.classList.remove('hidden');
+  btn.setAttribute('aria-pressed', 'true');
+  box.textContent = '翻譯中…';
+
+  try {
+    const result = await translateText(rawText);
+    box.textContent = result || '（無法翻譯）';
+  } catch {
+    box.textContent = '翻譯失敗，請檢查網路連線';
+  }
+}
+
 // ============================================================================
 // Event Wiring
 // ============================================================================
@@ -2362,6 +2446,16 @@ function bindEvents() {
   els.btnTtsBack.addEventListener('click', (e) => {
     e.stopPropagation();
     speakCurrentSide();
+  });
+
+  els.btnTranslateFront.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleCardTranslation('front');
+  });
+
+  els.btnTranslateBack.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleCardTranslation('back');
   });
 
   els.btnStarFront.addEventListener('click', (e) => {

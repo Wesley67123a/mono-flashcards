@@ -2637,3 +2637,43 @@ code {
   color: #d4d4d8;
   background: rgba(255, 255, 255, 0.06);
 }
+
+/* ==========================================================================
+   Inline Card Translation
+   ========================================================================== */
+
+.translate-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  transition: color var(--t-fast), background-color var(--t-fast);
+}
+
+.translate-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.translate-btn[aria-pressed="true"] {
+  color: var(--text-primary);
+  background: var(--bg-active);
+}
+
+.card-translation {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
