@@ -839,6 +839,12 @@ code {
   color: var(--text-primary);
 }
 
+.card-mini-btn.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: transparent;
+}
+
 .occlude-mask {
   display: inline-block;
   position: relative;
@@ -850,11 +856,18 @@ code {
   margin: 0 1px;
   cursor: pointer;
   user-select: none;
-  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+  transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease;
 }
 
 .occlude-mask:hover {
   border-color: var(--text-primary);
+}
+
+.occlude-mask.is-flashing {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+  border-style: solid;
+  border-color: var(--border-strong);
 }
 
 .occlude-mask.is-revealed {

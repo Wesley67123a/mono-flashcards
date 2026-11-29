@@ -116,6 +116,8 @@ const state = {
   // Answer occlusion state for current card
   occlusionSeed: 1,
   occlusionRevealedAll: false,
+  occlusionFlashTimer: null,
+  occlusionPeekTimer: null,
 
   // Countdown timer state (1 / 3 / 5 min)
   timer: {
@@ -183,6 +185,7 @@ const els = {
   backTags: $('back-tags'),
   occlusionBar: $('occlusion-bar'),
   btnCycleOcclusion: $('btn-cycle-occlusion'),
+  btnFlashOcclusion: $('btn-flash-occlusion'),
   btnRerollOcclusion: $('btn-reroll-occlusion'),
   btnRevealOcclusion: $('btn-reveal-occlusion'),
   btnStarFront: $('btn-star-front'),
@@ -275,6 +278,8 @@ const els = {
   setFontSize: $('set-font-size'),
   setOcclusion: $('set-occlusion'),
   occlusionRatioPresets: $('occlusion-ratio-presets'),
+  setOcclusionFlash: $('set-occlusion-flash'),
+  setOcclusionRandomFlash: $('set-occlusion-random-flash'),
   setHideMastery: $('set-hide-mastery'),
   setRequeue: $('set-requeue'),
   setShortcuts: $('set-shortcuts'),
@@ -550,6 +555,9 @@ function applySettingsToUI() {
   els.setRatingMode.value = s.ratingMode;
   els.setFontSize.value = s.fontSize;
   els.setOcclusion.checked = Boolean(s.answerOcclusion);
+  els.setOcclusionFlash.checked = Boolean(s.occlusionAutoFlash);
+  els.setOcclusionRandomFlash.checked = Boolean(s.occlusionRandomFlash);
+  els.btnFlashOcclusion.classList.toggle('active', Boolean(s.occlusionAutoFlash));
   els.setHideMastery.checked = Boolean(s.hideMastery);
   els.cardMetaDot.classList.toggle('hidden', Boolean(s.hideMastery));
   els.cardStatusLabel.classList.toggle('hidden', Boolean(s.hideMastery));
@@ -734,6 +742,55 @@ function updateProgressBar() {
   els.progressTrack.setAttribute('aria-valuenow', String(pct));
 }
 
+function stopOcclusionFlashLoop() {
+  if (state.occlusionFlashTimer) {
+    clearInterval(state.occlusionFlashTimer);
+    state.occlusionFlashTimer = null;
+  }
+  if (state.occlusionPeekTimer) {
+    clearTimeout(state.occlusionPeekTimer);
+    state.occlusionPeekTimer = null;
+  }
+  els.cardBackContent?.querySelectorAll('.occlude-mask.is-flashing').forEach((el) => {
+    el.classList.remove('is-flashing');
+  });
+}
+
+function triggerOcclusionFlashOnce() {
+  const masks = Array.from(els.cardBackContent.querySelectorAll('.occlude-mask:not(.is-revealed)'));
+  if (!masks.length) return;
+
+  let targets = masks;
+  if (state.settings.occlusionRandomFlash) {
+    const count = masks.length >= 6 ? 2 : 1;
+    const picked = new Set();
+    while (picked.size < count && picked.size < masks.length) {
+      picked.add(masks[Math.floor(Math.random() * masks.length)]);
+    }
+    targets = Array.from(picked);
+  }
+
+  targets.forEach((el) => el.classList.add('is-flashing'));
+  if (state.occlusionPeekTimer) clearTimeout(state.occlusionPeekTimer);
+  state.occlusionPeekTimer = setTimeout(() => {
+    targets.forEach((el) => el.classList.remove('is-flashing'));
+  }, 850);
+}
+
+function syncOcclusionFlashLoop() {
+  stopOcclusionFlashLoop();
+  const shouldRun =
+    Boolean(state.settings.answerOcclusion) &&
+    Boolean(state.settings.occlusionAutoFlash) &&
+    state.isFlipped &&
+    !state.occlusionRevealedAll;
+  if (!shouldRun) return;
+
+  const intervalMs = state.settings.occlusionRandomFlash ? 1550 : 2100;
+  state.occlusionPeekTimer = setTimeout(triggerOcclusionFlashOnce, 350);
+  state.occlusionFlashTimer = setInterval(triggerOcclusionFlashOnce, intervalMs);
+}
+
 function renderAnswerFaceOnly(card) {
   const reversed = state.settings.reverseSides;
   const backText = reversed ? card.front : card.back;
@@ -759,6 +816,8 @@ function renderAnswerFaceOnly(card) {
     els.cardBackContent.innerHTML = renderCardMarkdown(backText);
     els.backFlipPrompt.textContent = '點擊翻回問題 · 選擇下方按鈕繼續';
   }
+
+  syncOcclusionFlashLoop();
 }
 
 function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
@@ -884,6 +943,7 @@ function flipCard() {
   state.isFlipped = !state.isFlipped;
   els.flashcard.classList.toggle('is-flipped', state.isFlipped);
   els.flashcard.setAttribute('aria-pressed', String(state.isFlipped));
+  syncOcclusionFlashLoop();
 
   if (state.isFlipped && state.settings.autoSpeakBack && isTtsSupported() && !state.settings.protectBgAudio) {
     speakCurrentSide(false);
@@ -1853,6 +1913,14 @@ function bindEvents() {
     showToast(`遮擋比例：${Math.round(next * 100)}%`, 1200);
   });
 
+  els.btnFlashOcclusion.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = !state.settings.occlusionAutoFlash;
+    updateSettings({ occlusionAutoFlash: next });
+    syncOcclusionFlashLoop();
+    showToast(next ? '已開啟遮擋自動閃爍' : '已關閉遮擋自動閃爍', 1400);
+  });
+
   els.btnRerollOcclusion.addEventListener('click', (e) => {
     e.stopPropagation();
     const item = getCurrentItem();
@@ -2174,6 +2242,16 @@ function bindEvents() {
     if (item && state.settings.answerOcclusion) {
       renderAnswerFaceOnly(item.card);
     }
+  });
+
+  els.setOcclusionFlash.addEventListener('change', () => {
+    updateSettings({ occlusionAutoFlash: els.setOcclusionFlash.checked });
+    syncOcclusionFlashLoop();
+  });
+
+  els.setOcclusionRandomFlash.addEventListener('change', () => {
+    updateSettings({ occlusionRandomFlash: els.setOcclusionRandomFlash.checked });
+    syncOcclusionFlashLoop();
   });
 
   els.setSpeechLang.addEventListener('change', () => updateSettings({ speechLang: els.setSpeechLang.value }));

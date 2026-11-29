@@ -227,6 +227,7 @@
                 <div class="card-face-actions">
                   <div class="occlusion-bar hidden" id="occlusion-bar">
                     <button class="card-mini-btn" id="btn-cycle-occlusion" type="button" title="切換遮擋比例">38%</button>
+                    <button class="card-mini-btn" id="btn-flash-occlusion" type="button" title="遮擋自動閃爍提示">閃爍</button>
                     <button class="card-mini-btn" id="btn-reroll-occlusion" type="button" title="重新隨機遮擋">重抽遮擋</button>
                     <button class="card-mini-btn" id="btn-reveal-occlusion" type="button" title="顯示全部被遮擋的字詞">全部顯示</button>
                   </div>
@@ -761,6 +762,22 @@ Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學�
               <button class="chip-btn" data-ratio="1.0" type="button">全部 100%</button>
             </div>
           </div>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">遮擋自動閃爍提示</div>
+              <div class="setting-desc">被遮擋的字詞會定時短暫閃現一下再恢復遮擋</div>
+            </div>
+            <input type="checkbox" id="set-occlusion-flash" class="mono-toggle" />
+          </label>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">隨機閃爍</div>
+              <div class="setting-desc">開啟時每次隨機閃現部分遮擋字詞；關閉時全部同步閃現</div>
+            </div>
+            <input type="checkbox" id="set-occlusion-random-flash" class="mono-toggle" />
+          </label>
         </section>
 
         <section class="settings-section">
