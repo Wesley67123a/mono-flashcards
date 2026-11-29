@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS = {
   fontSize: 'normal',     // 'normal' | 'large' | 'xlarge'
   hideMastery: false,     // hide 新卡片 / 學習中 / 已熟記 labels
   timerAutoNext: false,   // auto-advance to next card when countdown timer finishes
+  stealthCorner: 'bottom-right', // 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
   showShortcuts: true,
   requireFlipToRate: false,
   githubOwner: '',        // auto-detected if empty

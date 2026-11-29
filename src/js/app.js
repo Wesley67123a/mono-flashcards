@@ -124,6 +124,7 @@ const state = {
   readerSearch: '',
   readerSeed: 101,
   readerRevealedAll: false,
+  stealthActive: false,
 
   // Countdown timer state (1 / 3 / 5 min)
   timer: {
@@ -162,6 +163,7 @@ const els = {
   btnOcclusion: $('btn-occlusion'),
   btnShuffle: $('btn-shuffle'),
   btnReverse: $('btn-reverse'),
+  btnStealth: $('btn-stealth'),
   btnReader: $('btn-reader'),
   btnBrowse: $('btn-browse'),
   btnTheme: $('btn-theme'),
@@ -188,6 +190,18 @@ const els = {
   btnReaderReroll: $('btn-reader-reroll'),
   btnReaderReveal: $('btn-reader-reveal'),
   readerDocBody: $('reader-doc-body'),
+
+  stealthOverlay: $('stealth-overlay'),
+  stealthCounter: $('stealth-counter'),
+  btnStealthCorner: $('btn-stealth-corner'),
+  btnStealthExit: $('btn-stealth-exit'),
+  stealthBody: $('stealth-body'),
+  stealthSideTag: $('stealth-side-tag'),
+  stealthText: $('stealth-text'),
+  btnStealthPrev: $('btn-stealth-prev'),
+  btnStealthUnknown: $('btn-stealth-unknown'),
+  btnStealthKnown: $('btn-stealth-known'),
+  btnStealthNext: $('btn-stealth-next'),
 
   sourceLabel: $('source-label'),
   cardMetaDot: $('card-meta-dot'),
@@ -1025,6 +1039,60 @@ function exitReaderMode({ cardId = '' } = {}) {
   }
 }
 
+function renderStealthCard() {
+  if (!state.stealthActive) return;
+  const item = getCurrentItem();
+  els.stealthOverlay.dataset.corner = state.settings.stealthCorner || 'bottom-right';
+
+  if (!item) {
+    els.stealthCounter.textContent = '完成';
+    els.stealthSideTag.textContent = '本輪完成';
+    els.stealthText.textContent = '已完成本輪所有卡片，按「退出」返回。';
+    return;
+  }
+
+  const total = state.sessionTotal;
+  const currentStep = Math.min(state.completedIds.size + 1, total);
+  els.stealthCounter.textContent = `${currentStep} / ${total}`;
+
+  const reversed = state.settings.reverseSides;
+  const showingBack = state.isFlipped;
+  const text = showingBack
+    ? (reversed ? item.card.front : item.card.back)
+    : (reversed ? item.card.back : item.card.front);
+
+  els.stealthSideTag.textContent = showingBack ? '答案（點此翻回）' : '問題（點此翻看答案）';
+  if (showingBack && state.settings.answerOcclusion) {
+    els.stealthText.innerHTML = renderAnswerWithOcclusion(
+      text,
+      state.occlusionSeed,
+      Number(state.settings.occlusionRatio ?? 0.38),
+      state.occlusionRevealedAll
+    );
+  } else {
+    els.stealthText.innerHTML = renderCardMarkdown(text);
+  }
+}
+
+function enterStealthMode() {
+  stopSpeaking();
+  if (state.viewMode === 'reader') {
+    exitReaderMode();
+  }
+  state.stealthActive = true;
+  els.stealthOverlay.classList.remove('hidden');
+  els.btnStealth.classList.add('active');
+  els.btnStealth.setAttribute('aria-pressed', 'true');
+  renderStealthCard();
+}
+
+function exitStealthMode() {
+  state.stealthActive = false;
+  els.stealthOverlay.classList.add('hidden');
+  els.btnStealth.classList.remove('active');
+  els.btnStealth.setAttribute('aria-pressed', 'false');
+}
+
 function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   const item = getCurrentItem();
   updateProgressBar();
@@ -1144,6 +1212,7 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   if (autoSpeak && showTts) {
     speakCurrentSide(false);
   }
+  renderStealthCard();
 }
 
 function flipCard() {
@@ -1153,6 +1222,7 @@ function flipCard() {
   els.flashcard.classList.toggle('is-flipped', state.isFlipped);
   els.flashcard.setAttribute('aria-pressed', String(state.isFlipped));
   syncOcclusionFlashLoop();
+  renderStealthCard();
 
   if (state.isFlipped && state.settings.autoSpeakBack && isTtsSupported() && !state.settings.protectBgAudio) {
     speakCurrentSide(false);
@@ -2123,6 +2193,36 @@ function bindEvents() {
     showToast(next ? '已反轉：先看答案猜題目' : '已恢復：先看題目猜答案', 1600);
   });
 
+  els.btnStealth.addEventListener('click', () => {
+    if (state.stealthActive) exitStealthMode();
+    else enterStealthMode();
+  });
+
+  els.btnStealthExit.addEventListener('click', exitStealthMode);
+
+  const STEALTH_CORNERS = ['bottom-right', 'bottom-left', 'top-left', 'top-right'];
+  els.btnStealthCorner.addEventListener('click', () => {
+    const cur = state.settings.stealthCorner || 'bottom-right';
+    const next = STEALTH_CORNERS[(STEALTH_CORNERS.indexOf(cur) + 1) % STEALTH_CORNERS.length];
+    updateSettings({ stealthCorner: next });
+    renderStealthCard();
+  });
+
+  els.stealthBody.addEventListener('click', (e) => {
+    const mask = e.target.closest('.occlude-mask');
+    if (mask) {
+      e.stopPropagation();
+      mask.classList.toggle('is-revealed');
+      return;
+    }
+    flipCard();
+  });
+
+  els.btnStealthPrev.addEventListener('click', goPrevCard);
+  els.btnStealthNext.addEventListener('click', goNextCard);
+  els.btnStealthUnknown.addEventListener('click', () => rateCurrentCard(1));
+  els.btnStealthKnown.addEventListener('click', () => rateCurrentCard(3));
+
   els.btnReader.addEventListener('click', () => {
     if (state.viewMode === 'reader') {
       exitReaderMode();
@@ -2755,7 +2855,12 @@ function bindEvents() {
   // Global Keyboard Shortcuts
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      closeFilterPopover();
+      closeAllPopovers();
+      if (state.stealthActive) {
+        e.preventDefault();
+        exitStealthMode();
+        return;
+      }
       if (state.activeOverlay) {
         e.preventDefault();
         closeOverlays();
@@ -2817,6 +2922,9 @@ function bindEvents() {
     } else if (key === 'v') {
       e.preventDefault();
       els.btnReverse.click();
+    } else if (key === 'm') {
+      e.preventDefault();
+      els.btnStealth.click();
     } else if (key === 'w') {
       e.preventDefault();
       els.btnReader.click();
