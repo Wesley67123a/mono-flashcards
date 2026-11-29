@@ -178,6 +178,7 @@ const els = {
   frontTags: $('front-tags'),
   backTags: $('back-tags'),
   occlusionBar: $('occlusion-bar'),
+  btnCycleOcclusion: $('btn-cycle-occlusion'),
   btnRerollOcclusion: $('btn-reroll-occlusion'),
   btnRevealOcclusion: $('btn-reveal-occlusion'),
   btnStarFront: $('btn-star-front'),
@@ -370,8 +371,11 @@ function renderAnswerWithOcclusion(raw, seed, ratio, revealedAll) {
       return `<span class="card-citation">${escapeHtml(trimmed.slice(1).trim())}</span>`;
     }
 
+    const fullBlind = ratio >= 0.99;
     // Tokenize into English words, CJK chunks, or other characters
-    const tokenRe = /([A-Za-z]+(?:[-'][A-Za-z]+)*|[\u4e00-\u9fff]{2,4})/g;
+    const tokenRe = fullBlind
+      ? /([A-Za-z]+(?:[-'][A-Za-z]+)*|[\u4e00-\u9fff]+)/g
+      : /([A-Za-z]+(?:[-'][A-Za-z]+)*|[\u4e00-\u9fff]{2,4})/g;
     let lastIdx = 0;
     let out = '';
     let m;
@@ -381,7 +385,7 @@ function renderAnswerWithOcclusion(raw, seed, ratio, revealedAll) {
     while ((m = tokenRe.exec(line)) !== null) {
       const word = m[0];
       const isEn = /^[A-Za-z]/.test(word);
-      const isStop = isEn && (word.length < 3 || STOP_WORDS.has(word.toLowerCase()));
+      const isStop = !fullBlind && isEn && (word.length < 3 || STOP_WORDS.has(word.toLowerCase()));
       if (!isStop) {
         candidates.push({ start: m.index, end: m.index + word.length, word });
       }
@@ -391,9 +395,11 @@ function renderAnswerWithOcclusion(raw, seed, ratio, revealedAll) {
       return renderInlineMarkdown(line);
     }
 
-    const maskFlags = candidates.map((_, idx) => seededFraction(seed, tokenIndex + idx) < ratio);
+    const maskFlags = fullBlind
+      ? candidates.map(() => true)
+      : candidates.map((_, idx) => seededFraction(seed, tokenIndex + idx) < ratio);
     // Ensure at least one keyword is masked on substantive lines
-    if (candidates.length >= 2 && !maskFlags.some(Boolean)) {
+    if (!fullBlind && candidates.length >= 2 && !maskFlags.some(Boolean)) {
       const pick = Math.floor(seededFraction(seed, tokenIndex + 99) * candidates.length);
       maskFlags[pick] = true;
     }
@@ -715,11 +721,14 @@ function renderAnswerFaceOnly(card) {
   els.occlusionBar.classList.toggle('hidden', !occlusionOn);
   els.cardBackContent.className = `card-content ${getCardSizeClass(backText)}`;
 
+  const ratio = Number(state.settings.occlusionRatio ?? 0.38);
+  els.btnCycleOcclusion.textContent = `${Math.round(ratio * 100)}%`;
+
   if (occlusionOn) {
     els.cardBackContent.innerHTML = renderAnswerWithOcclusion(
       backText,
       state.occlusionSeed,
-      Number(state.settings.occlusionRatio ?? 0.38),
+      ratio,
       state.occlusionRevealedAll
     );
     els.backFlipPrompt.textContent = state.occlusionRevealedAll
@@ -1777,6 +1786,19 @@ function bindEvents() {
     const sel = window.getSelection();
     if (sel && sel.toString().length > 0) return;
     flipCard();
+  });
+
+  const OCCLUSION_STEPS = [0.25, 0.38, 0.55, 0.75, 0.85, 0.95, 1.0];
+  els.btnCycleOcclusion.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const cur = Number(state.settings.occlusionRatio ?? 0.38);
+    const idx = OCCLUSION_STEPS.findIndex((r) => Math.abs(r - cur) < 0.03);
+    const next = OCCLUSION_STEPS[(idx + 1) % OCCLUSION_STEPS.length];
+    updateSettings({ occlusionRatio: next });
+    state.occlusionRevealedAll = false;
+    const item = getCurrentItem();
+    if (item) renderAnswerFaceOnly(item.card);
+    showToast(`遮擋比例：${Math.round(next * 100)}%`, 1200);
   });
 
   els.btnRerollOcclusion.addEventListener('click', (e) => {
