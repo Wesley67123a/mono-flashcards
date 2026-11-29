@@ -111,6 +111,7 @@ const state = {
   hintRevealed: false,
   isAnimatingAdvance: false,
   undoStack: [],
+  prevStack: [],
 
   // Answer occlusion state for current card
   occlusionSeed: 1,
@@ -167,8 +168,11 @@ const els = {
   emptyStage: $('empty-stage'),
 
   sourceLabel: $('source-label'),
+  cardMetaDot: $('card-meta-dot'),
   cardStatusLabel: $('card-status-label'),
   retryBadge: $('retry-badge'),
+  btnPrevCard: $('btn-prev-card'),
+  btnNextCard: $('btn-next-card'),
   btnUndo: $('btn-undo'),
 
   cardScene: $('card-scene'),
@@ -271,6 +275,7 @@ const els = {
   setFontSize: $('set-font-size'),
   setOcclusion: $('set-occlusion'),
   occlusionRatioPresets: $('occlusion-ratio-presets'),
+  setHideMastery: $('set-hide-mastery'),
   setRequeue: $('set-requeue'),
   setShortcuts: $('set-shortcuts'),
   setSpeechLang: $('set-speech-lang'),
@@ -545,6 +550,9 @@ function applySettingsToUI() {
   els.setRatingMode.value = s.ratingMode;
   els.setFontSize.value = s.fontSize;
   els.setOcclusion.checked = Boolean(s.answerOcclusion);
+  els.setHideMastery.checked = Boolean(s.hideMastery);
+  els.cardMetaDot.classList.toggle('hidden', Boolean(s.hideMastery));
+  els.cardStatusLabel.classList.toggle('hidden', Boolean(s.hideMastery));
   els.setRequeue.checked = Boolean(s.requeueUnknown);
   els.setShortcuts.checked = Boolean(s.showShortcuts);
   els.setSpeechLang.value = s.speechLang;
@@ -675,6 +683,7 @@ function startSession({ customCards = null, forceShuffle = null } = {}) {
   state.hintRevealed = false;
   state.isAnimatingAdvance = false;
   state.undoStack = [];
+  state.prevStack = [];
 
   if (state.queue.length === 0) {
     const filterMessages = {
@@ -784,8 +793,12 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
 
   const statusMap = { new: '新卡片', learning: '學習中', mastered: '已熟記' };
   els.cardStatusLabel.textContent = statusMap[getCardStatus(progress)];
+  els.cardMetaDot.classList.toggle('hidden', Boolean(state.settings.hideMastery));
+  els.cardStatusLabel.classList.toggle('hidden', Boolean(state.settings.hideMastery));
   els.retryBadge.classList.toggle('hidden', !isRetry);
   els.btnUndo.classList.toggle('hidden', state.undoStack.length === 0);
+  els.btnPrevCard.disabled = state.prevStack.length === 0;
+  els.btnNextCard.disabled = state.queue.length <= 1;
 
   // Side labels
   els.frontSideLabel.textContent = reversed ? '答案面（反轉）' : '問題';
@@ -1004,6 +1017,25 @@ function undoLastRating() {
 
   renderCurrentCard({ animateEnter: true });
   showToast('已復原上一步', 1400);
+}
+
+function goPrevCard() {
+  if (!state.prevStack.length || state.isAnimatingAdvance) return;
+  stopSpeaking();
+  const prevItem = state.prevStack.pop();
+  state.queue.unshift(prevItem);
+  renderCurrentCard({ animateEnter: true, autoSpeak: state.settings.autoSpeakFront });
+}
+
+function goNextCard() {
+  if (state.queue.length <= 1 || state.isAnimatingAdvance) return;
+  stopSpeaking();
+  const current = state.queue.shift();
+  if (current) {
+    state.prevStack.push(current);
+    if (state.prevStack.length > 100) state.prevStack.shift();
+  }
+  renderCurrentCard({ animateEnter: true, autoSpeak: state.settings.autoSpeakFront });
 }
 
 function renderCompleteScreen() {
@@ -1864,6 +1896,8 @@ function bindEvents() {
     revealHint();
   });
 
+  els.btnPrevCard.addEventListener('click', goPrevCard);
+  els.btnNextCard.addEventListener('click', goNextCard);
   els.btnUndo.addEventListener('click', undoLastRating);
 
   // Simple 2-button ratings
@@ -2119,6 +2153,7 @@ function bindEvents() {
   els.setTheme.addEventListener('change', () => updateSettings({ theme: els.setTheme.value }));
   els.setRatingMode.addEventListener('change', () => updateSettings({ ratingMode: els.setRatingMode.value }));
   els.setFontSize.addEventListener('change', () => updateSettings({ fontSize: els.setFontSize.value }));
+  els.setHideMastery.addEventListener('change', () => updateSettings({ hideMastery: els.setHideMastery.checked }));
   els.setRequeue.addEventListener('change', () => updateSettings({ requeueUnknown: els.setRequeue.checked }));
   els.setShortcuts.addEventListener('change', () => updateSettings({ showShortcuts: els.setShortcuts.checked }));
 

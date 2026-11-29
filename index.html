@@ -142,8 +142,17 @@
     <main class="study-main" id="study-main">
       <!-- Active Study View -->
       <section class="study-stage" id="study-stage" aria-label="記憶卡背誦區">
-        <!-- Context Info Above Card -->
+        <!-- Context Info & Prev/Next Navigation Above Card -->
         <div class="card-meta-bar">
+          <div class="card-meta-left">
+            <button id="btn-prev-card" class="nav-mini-btn" type="button" title="上一張 ([)" aria-label="上一張卡片">
+              <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"/>
+              </svg>
+              <span>上一張</span>
+            </button>
+          </div>
+
           <div class="card-meta-center">
             <span class="source-chip" id="source-chip">
               <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -152,18 +161,26 @@
               </svg>
               <span id="source-label">載入中...</span>
             </span>
-            <span class="meta-dot" aria-hidden="true">·</span>
+            <span class="meta-dot" id="card-meta-dot" aria-hidden="true">·</span>
             <span class="status-text" id="card-status-label">新卡片</span>
             <span class="retry-badge hidden" id="retry-badge">重考</span>
           </div>
 
-          <button id="btn-undo" class="undo-btn hidden" type="button" title="復原上一步 (Z)">
-            <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="9 14 4 9 9 4"/>
-              <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
-            </svg>
-            <span>復原</span>
-          </button>
+          <div class="card-meta-right">
+            <button id="btn-undo" class="undo-btn hidden" type="button" title="復原上一步 (Z)">
+              <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 14 4 9 9 4"/>
+                <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+              </svg>
+              <span>復原</span>
+            </button>
+            <button id="btn-next-card" class="nav-mini-btn" type="button" title="下一張 (])" aria-label="下一張卡片">
+              <span>下一張</span>
+              <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <!-- 3D Flip Flashcard -->
@@ -783,6 +800,14 @@ Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學�
               <option value="xlarge">超大</option>
             </select>
           </div>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">隱藏熟悉程度標籤</div>
+              <div class="setting-desc">隱藏卡片上的「新卡片 / 學習中 / 已熟記」狀態標示</div>
+            </div>
+            <input type="checkbox" id="set-hide-mastery" class="mono-toggle" />
+          </label>
 
           <label class="setting-row toggle-row">
             <div>

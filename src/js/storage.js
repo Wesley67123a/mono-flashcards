@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   protectBgAudio: false,  // mute all TTS & timer chimes so iOS YouTube Music is never interrupted
   speechLang: 'auto',     // 'auto' | 'zh-TW' | 'zh-HK' | 'en-US' | 'ja-JP'
   fontSize: 'normal',     // 'normal' | 'large' | 'xlarge'
+  hideMastery: false,     // hide 新卡片 / 學習中 / 已熟記 labels
   showShortcuts: true,
   requireFlipToRate: false,
   githubOwner: '',        // auto-detected if empty
