@@ -141,5 +141,86 @@ export const MC_QUESTIONS = [
       }
     },
     answer: 'A'
+  },
+  {
+    id: '10250404',
+    topic: 'Ch. 10 · 植物莖部組織',
+    tag: 'Photomicrograph',
+    directions: 'The diagram below shows part of the transverse section of the stem of a plant.',
+    diagram: './assets/mc/q10250404_stem_ts.png',
+    question: 'Which of the following statements about tissue X in the stem are correct?\n(1) Tissue X transports organic nutrients in the plant.\n(2) The cells in tissue X have thick cell walls.\n(3) Tissue X provides support to the plant.',
+    options: {
+      A: {
+        text: '(1) and (2) only',
+        why: 'Incorrect — Tissue X is xylem (inner thick-walled vessels), not phloem, so (1) is false and (3) is true.'
+      },
+      B: {
+        text: '(1) and (3) only',
+        why: 'Incorrect — Organic nutrients are transported by phloem (outer tissue), whereas X is xylem with thick lignified walls.'
+      },
+      C: {
+        text: '(2) and (3) only',
+        why: 'Correct — X is xylem; its vessels have thick lignified cell walls (2) and provide mechanical support (3). Organic nutrients are transported by phloem.'
+      },
+      D: {
+        text: '(1), (2) and (3)',
+        why: 'Incorrect — Statement (1) describes phloem, not xylem (tissue X).'
+      }
+    },
+    answer: 'C'
+  },
+  {
+    id: '10250382',
+    topic: 'Ch. 10 · 韌皮部環割實驗',
+    tag: 'Data handling · Experiment · Comparison',
+    directions: 'In an investigation, a scientist removed a ring of bark from a plant and supplied radioactive carbon dioxide to one of the leaves of the plant. The position of the leaf that was supplied with radioactive carbon dioxide is shown in the diagram below. The plant was kept under sunlight for one hour.\n\nRadioactivity in different parts of the plant was then measured:\n• shoot tip: 0\n• leaf X: 0.34\n• root: 0.44',
+    diagram: './assets/mc/q10250382_ringing.png',
+    question: 'Which of the following is the position where the ring of bark was removed from the plant?',
+    options: {
+      A: {
+        text: 'P',
+        why: 'Correct — Removing the bark removes the phloem. Since leaf X (0.34) and root (0.44) still received radioactive sugars while the shoot tip received 0, the phloem must have been cut at P (between leaf X and the shoot tip).'
+      },
+      B: {
+        text: 'Q',
+        why: 'Incorrect — If the ring were at Q, sugars could not travel upwards to leaf X, so leaf X would have 0 radioactivity.'
+      },
+      C: {
+        text: 'R',
+        why: 'Incorrect — If the ring were at R, sugars could not travel downwards to the root, so the root would have 0 radioactivity (not 0.44).'
+      },
+      D: {
+        text: 'S',
+        why: 'Incorrect — If the ring were at S, sugars could still reach the shoot tip, so the shoot tip would not have 0 radioactivity.'
+      }
+    },
+    answer: 'A'
+  },
+  {
+    id: '10250283',
+    topic: 'Ch. 10 · 主動運輸與擴散',
+    tag: 'Cross-topic · Graph interpretation',
+    directions: 'The graph below shows the change in the rate of uptake of potassium ions by the roots of a plant when it is grown in soil with increasing concentration of potassium ions. A poison which stops respiration is added to the soil at the point shown.',
+    diagram: './assets/mc/q10250283_potassium_graph.png',
+    question: 'After the poison is added to the soil, the root',
+    options: {
+      A: {
+        text: 'absorbs potassium ions by active transport only.',
+        why: 'Incorrect — The poison stops respiration, so no ATP is produced for active transport.'
+      },
+      B: {
+        text: 'absorbs potassium ions by diffusion only.',
+        why: 'Correct — Stopping respiration halts ATP-dependent active transport (causing the sharp drop from 4 to 0.6), but passive diffusion down the concentration gradient continues at a low rate.'
+      },
+      C: {
+        text: 'absorbs potassium ions by active transport and diffusion.',
+        why: 'Incorrect — Active transport requires ATP from respiration, which is stopped by the poison.'
+      },
+      D: {
+        text: 'does not absorb any potassium ions.',
+        why: 'Incorrect — The uptake rate drops to ~0.6 arbitrary units, not 0, showing passive diffusion still occurs.'
+      }
+    },
+    answer: 'B'
   }
 ];
