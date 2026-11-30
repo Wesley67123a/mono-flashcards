@@ -11,6 +11,7 @@
 import { parseDeckContent, exportDeck, isSupportedDeckFile, titleFromFilename } from './parser.js';
 import { parseDocxArrayBuffer } from './docx.js';
 import { BIO_DIAGRAMS } from './bioDiagrams.js';
+import { MC_QUESTIONS } from './mcBank.js';
 import {
   defaultCardProgress,
   getCardStatus,
@@ -140,6 +141,12 @@ const state = {
     xyPins: [], // [{ label: 'X', partId }]
     revealedIds: new Set()
   },
+  mc: {
+    order: MC_QUESTIONS.map((_, i) => i),
+    idx: 0,
+    answers: {}, // { [questionId]: 'A' | 'B' | 'C' | 'D' }
+    shuffled: false
+  },
 
   // Countdown timer state (1 / 3 / 5 min)
   timer: {
@@ -181,6 +188,7 @@ const els = {
   btnStealth: $('btn-stealth'),
   btnReader: $('btn-reader'),
   btnBio: $('btn-bio'),
+  btnMc: $('btn-mc'),
   btnSleepAudio: $('btn-sleep-audio'),
   btnBrowse: $('btn-browse'),
   btnTheme: $('btn-theme'),
@@ -197,6 +205,24 @@ const els = {
   emptyStage: $('empty-stage'),
   readerStage: $('reader-stage'),
   bioStage: $('bio-stage'),
+  mcStage: $('mc-stage'),
+  mcTopicBadge: $('mc-topic-badge'),
+  mcScorePill: $('mc-score-pill'),
+  btnMcShuffle: $('btn-mc-shuffle'),
+  btnMcReset: $('btn-mc-reset'),
+  btnMcBack: $('btn-mc-back'),
+  mcJumpStrip: $('mc-jump-strip'),
+  mcQId: $('mc-q-id'),
+  mcQTag: $('mc-q-tag'),
+  mcDirections: $('mc-directions'),
+  mcDiagramWrap: $('mc-diagram-wrap'),
+  mcDiagramImg: $('mc-diagram-img'),
+  mcQuestionText: $('mc-question-text'),
+  mcColHeader: $('mc-col-header'),
+  mcOptionsList: $('mc-options-list'),
+  btnMcPrev: $('btn-mc-prev'),
+  mcProgressLabel: $('mc-progress-label'),
+  btnMcNext: $('btn-mc-next'),
   bioDiagramTabs: $('bio-diagram-tabs'),
   btnBioMode: $('btn-bio-mode'),
   btnBioReroll: $('btn-bio-reroll'),
@@ -1056,6 +1082,12 @@ function enterReaderMode() {
   els.studyStage.classList.add('hidden');
   els.completeStage.classList.add('hidden');
   els.emptyStage.classList.add('hidden');
+  els.bioStage.classList.add('hidden');
+  els.mcStage.classList.add('hidden');
+  els.btnBio.setAttribute('aria-pressed', 'false');
+  els.btnBio.classList.remove('active');
+  els.btnMc.setAttribute('aria-pressed', 'false');
+  els.btnMc.classList.remove('active');
   els.readerStage.classList.remove('hidden');
   applySettingsToUI();
   renderReaderView();
@@ -2272,6 +2304,9 @@ function openBioMode() {
   els.completeStage.classList.add('hidden');
   els.emptyStage.classList.add('hidden');
   els.readerStage.classList.add('hidden');
+  els.mcStage.classList.add('hidden');
+  els.btnMc.setAttribute('aria-pressed', 'false');
+  els.btnMc.classList.remove('active');
   els.bioStage.classList.remove('hidden');
   els.btnBio.setAttribute('aria-pressed', 'true');
   els.btnBio.classList.add('active');
@@ -2285,6 +2320,141 @@ function closeBioMode() {
   els.btnBio.setAttribute('aria-pressed', 'false');
   els.btnBio.classList.remove('active');
   renderCurrentCard();
+}
+
+function getActiveMcQuestion() {
+  const qIndex = state.mc.order[state.mc.idx] ?? 0;
+  return MC_QUESTIONS[qIndex] || MC_QUESTIONS[0];
+}
+
+function openMcMode() {
+  stopSpeaking();
+  state.viewMode = 'mc';
+  els.studyStage.classList.add('hidden');
+  els.completeStage.classList.add('hidden');
+  els.emptyStage.classList.add('hidden');
+  els.readerStage.classList.add('hidden');
+  els.bioStage.classList.add('hidden');
+  els.btnBio.setAttribute('aria-pressed', 'false');
+  els.btnBio.classList.remove('active');
+  els.btnReader.setAttribute('aria-pressed', 'false');
+  els.btnReader.classList.remove('active');
+  els.mcStage.classList.remove('hidden');
+  els.btnMc.setAttribute('aria-pressed', 'true');
+  els.btnMc.classList.add('active');
+  renderMcStage();
+}
+
+function closeMcMode() {
+  state.viewMode = 'study';
+  els.mcStage.classList.add('hidden');
+  els.btnMc.setAttribute('aria-pressed', 'false');
+  els.btnMc.classList.remove('active');
+  renderCurrentCard();
+}
+
+function selectMcOption(letter) {
+  const q = getActiveMcQuestion();
+  if (!q || state.mc.answers[q.id]) return;
+  state.mc.answers[q.id] = letter;
+  renderMcStage();
+}
+
+function renderMcStage() {
+  const q = getActiveMcQuestion();
+  if (!q) return;
+
+  const total = state.mc.order.length;
+  const chosen = state.mc.answers[q.id] || '';
+  const correctCount = MC_QUESTIONS.filter((item) => state.mc.answers[item.id] === item.answer).length;
+  const answeredCount = Object.keys(state.mc.answers).length;
+
+  els.mcTopicBadge.textContent = q.topic || 'HKDSE Bio MC';
+  els.mcScorePill.textContent = `答對 ${correctCount} / ${total}` + (answeredCount > 0 ? `（已作答 ${answeredCount} 題）` : '');
+  els.btnMcShuffle.classList.toggle('active', state.mc.shuffled);
+
+  els.mcJumpStrip.innerHTML = state.mc.order
+    .map((qIdx, pos) => {
+      const item = MC_QUESTIONS[qIdx];
+      const ans = state.mc.answers[item.id];
+      const cls = [
+        'mc-jump-pill',
+        pos === state.mc.idx ? 'is-current' : '',
+        ans ? (ans === item.answer ? 'is-right' : 'is-wrong') : ''
+      ].filter(Boolean).join(' ');
+      return `<button class="${cls}" data-mc-pos="${pos}" type="button">${pos + 1}</button>`;
+    })
+    .join('');
+
+  els.mcQId.textContent = `[${q.id}]`;
+  els.mcQTag.textContent = q.tag || 'MC';
+
+  if (q.directions) {
+    els.mcDirections.textContent = q.directions;
+    els.mcDirections.classList.remove('hidden');
+  } else {
+    els.mcDirections.classList.add('hidden');
+  }
+
+  if (q.diagram) {
+    els.mcDiagramImg.src = q.diagram;
+    els.mcDiagramImg.alt = `Question ${q.id} Diagram`;
+    els.mcDiagramWrap.classList.remove('hidden');
+  } else {
+    els.mcDiagramWrap.classList.add('hidden');
+  }
+
+  els.mcQuestionText.textContent = q.question;
+
+  if (Array.isArray(q.columns) && q.columns.length === 2) {
+    els.mcColHeader.innerHTML = `<span></span><span>${escapeHtml(q.columns[0])}</span><span>${escapeHtml(q.columns[1])}</span>`;
+    els.mcColHeader.classList.remove('hidden');
+  } else {
+    els.mcColHeader.classList.add('hidden');
+  }
+
+  const letters = ['A', 'B', 'C', 'D'];
+  els.mcOptionsList.innerHTML = letters
+    .map((letter) => {
+      const opt = q.options[letter];
+      if (!opt) return '';
+      const isCorrectOpt = letter === q.answer;
+      const isChosenOpt = letter === chosen;
+      let statusCls = '';
+      let statusBadge = '';
+      if (chosen) {
+        if (isCorrectOpt) {
+          statusCls = 'is-correct';
+          statusBadge = '<span class="mc-opt-status">✓ 正確</span>';
+        } else if (isChosenOpt) {
+          statusCls = 'is-wrong';
+          statusBadge = '<span class="mc-opt-status">✗ 你的選擇</span>';
+        }
+      }
+      const bodyHtml = Array.isArray(opt.cols) && opt.cols.length === 2
+        ? `<span class="mc-option-cols"><span class="mc-opt-body">${escapeHtml(opt.cols[0])}</span><span class="mc-opt-body">${escapeHtml(opt.cols[1])}</span></span>`
+        : `<span class="mc-opt-body">${escapeHtml(opt.text)}</span>`;
+
+      const whyHtml = chosen && opt.why
+        ? `<div class="mc-option-why">${escapeHtml(opt.why)}</div>`
+        : '';
+
+      return `
+        <button class="mc-option ${statusCls}" data-mc-letter="${letter}" type="button" ${chosen ? 'disabled' : ''}>
+          <span class="mc-option-main">
+            <span class="mc-opt-letter">${letter}</span>
+            ${bodyHtml}
+            ${statusBadge}
+          </span>
+          ${whyHtml}
+        </button>
+      `;
+    })
+    .join('');
+
+  els.mcProgressLabel.textContent = `${state.mc.idx + 1} / ${total}`;
+  els.btnMcPrev.disabled = state.mc.idx <= 0;
+  els.btnMcNext.disabled = state.mc.idx >= total - 1;
 }
 
 function renderBioStage() {
@@ -2696,6 +2866,47 @@ function bindEvents() {
   els.btnBio.addEventListener('click', () => {
     if (state.viewMode === 'bio') closeBioMode();
     else openBioMode();
+  });
+  els.btnMc.addEventListener('click', () => {
+    if (state.viewMode === 'mc') closeMcMode();
+    else openMcMode();
+  });
+  els.btnMcBack.addEventListener('click', closeMcMode);
+  els.btnMcReset.addEventListener('click', () => {
+    state.mc.answers = {};
+    state.mc.idx = 0;
+    renderMcStage();
+    showToast('已重設 MC 作答紀錄');
+  });
+  els.btnMcShuffle.addEventListener('click', () => {
+    state.mc.shuffled = !state.mc.shuffled;
+    const indices = MC_QUESTIONS.map((_, i) => i);
+    state.mc.order = state.mc.shuffled ? indices.sort(() => Math.random() - 0.5) : indices;
+    state.mc.idx = 0;
+    renderMcStage();
+  });
+  els.btnMcPrev.addEventListener('click', () => {
+    if (state.mc.idx > 0) {
+      state.mc.idx -= 1;
+      renderMcStage();
+    }
+  });
+  els.btnMcNext.addEventListener('click', () => {
+    if (state.mc.idx < state.mc.order.length - 1) {
+      state.mc.idx += 1;
+      renderMcStage();
+    }
+  });
+  els.mcJumpStrip.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mc-pos]');
+    if (!btn) return;
+    state.mc.idx = Number(btn.dataset.mcPos) || 0;
+    renderMcStage();
+  });
+  els.mcOptionsList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mc-letter]');
+    if (!btn) return;
+    selectMcOption(btn.dataset.mcLetter);
   });
   els.btnBioBack.addEventListener('click', closeBioMode);
   els.bioDiagramTabs.addEventListener('click', (e) => {
@@ -3562,6 +3773,27 @@ function bindEvents() {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
 
     const key = e.key.toLowerCase();
+    if (key === 'q') {
+      e.preventDefault();
+      els.btnMc.click();
+      return;
+    }
+
+    if (state.viewMode === 'mc') {
+      const mapMc = { a: 'A', b: 'B', c: 'C', d: 'D', 1: 'A', 2: 'B', 3: 'C', 4: 'D' };
+      if (mapMc[key]) {
+        e.preventDefault();
+        selectMcOption(mapMc[key]);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        els.btnMcPrev.click();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        els.btnMcNext.click();
+      }
+      return;
+    }
+
     const isSrs = state.settings.ratingMode === 'srs';
 
     if (e.code === 'Space' || e.key === 'Enter') {

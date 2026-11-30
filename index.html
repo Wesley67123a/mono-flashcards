@@ -122,6 +122,15 @@
             </svg>
           </button>
 
+          <button id="btn-mc" class="icon-btn" type="button" title="Bio MC 圖表選擇題 (Q)" aria-label="Bio MC 圖表選擇題" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"/>
+              <path d="M8 9h8"/>
+              <path d="M8 13h5"/>
+              <path d="m14.5 16.5 1.5 1.5 3-3"/>
+            </svg>
+          </button>
+
           <button id="btn-sleep-audio" class="icon-btn" type="button" title="睡眠純念答案（背景連播）" aria-label="睡眠純念答案" aria-pressed="false">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
@@ -479,6 +488,48 @@
 
           <div class="bio-qa-panel" id="bio-qa-panel"></div>
         </div>
+      </section>
+
+      <!-- Bio MC Question Bank View -->
+      <section class="mc-stage hidden" id="mc-stage" aria-label="Bio MC 圖表選擇題">
+        <div class="mc-toolbar">
+          <div class="mc-toolbar-left">
+            <span class="mc-title-badge" id="mc-topic-badge">HKDSE Bio MC</span>
+            <span class="mc-score-pill" id="mc-score-pill">答對 0 / 5</span>
+          </div>
+          <div class="mc-toolbar-actions">
+            <button id="btn-mc-shuffle" class="chip-btn" type="button">隨機順序</button>
+            <button id="btn-mc-reset" class="chip-btn" type="button">重新作答</button>
+            <button id="btn-mc-back" class="chip-btn" type="button">返回背誦</button>
+          </div>
+        </div>
+
+        <div class="mc-jump-strip" id="mc-jump-strip" aria-label="題號快速切換"></div>
+
+        <article class="mc-card" id="mc-card">
+          <div class="mc-card-meta">
+            <span class="mc-q-id" id="mc-q-id">[10250908]</span>
+            <span class="mc-q-tag" id="mc-q-tag">Schematic diagram</span>
+          </div>
+
+          <p class="mc-directions hidden" id="mc-directions"></p>
+
+          <div class="mc-diagram-wrap hidden" id="mc-diagram-wrap">
+            <img id="mc-diagram-img" class="mc-diagram-img" src="" alt="Question Diagram" />
+          </div>
+
+          <div class="mc-question-text" id="mc-question-text"></div>
+
+          <div class="mc-col-header hidden" id="mc-col-header"></div>
+
+          <div class="mc-options-list" id="mc-options-list"></div>
+
+          <div class="mc-footer-nav">
+            <button id="btn-mc-prev" class="chip-btn" type="button">‹ 上一題</button>
+            <span class="mc-progress-label" id="mc-progress-label">1 / 5</span>
+            <button id="btn-mc-next" class="chip-btn" type="button">下一題 ›</button>
+          </div>
+        </article>
       </section>
     </main>
   </div>
