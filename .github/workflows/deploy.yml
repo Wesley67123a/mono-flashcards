@@ -36,7 +36,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html favicon.svg _site/
-          cp -r src decks _site/
+          cp -r src decks assets _site/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
