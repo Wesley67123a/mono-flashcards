@@ -189,6 +189,8 @@ const els = {
   btnReader: $('btn-reader'),
   btnBio: $('btn-bio'),
   btnMc: $('btn-mc'),
+  btnDailyMc: $('btn-daily-mc'),
+  dailyMcCount: $('daily-mc-count'),
   btnSleepAudio: $('btn-sleep-audio'),
   btnBrowse: $('btn-browse'),
   btnTheme: $('btn-theme'),
@@ -2867,6 +2869,31 @@ function bindEvents() {
     if (state.viewMode === 'bio') closeBioMode();
     else openBioMode();
   });
+  const getDailyMcKey = () => `mono_daily_mc_${todayKey()}`;
+  const renderDailyMcCount = () => {
+    const val = Number(localStorage.getItem(getDailyMcKey()) || '0') || 0;
+    els.dailyMcCount.textContent = String(val);
+    return val;
+  };
+  renderDailyMcCount();
+  els.btnDailyMc.addEventListener('click', (e) => {
+    if (e.shiftKey) {
+      localStorage.setItem(getDailyMcKey(), '0');
+      renderDailyMcCount();
+      showToast('已歸零今日 MC 計數');
+      return;
+    }
+    const next = renderDailyMcCount() + 1;
+    localStorage.setItem(getDailyMcKey(), String(next));
+    renderDailyMcCount();
+  });
+  els.btnDailyMc.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    localStorage.setItem(getDailyMcKey(), '0');
+    renderDailyMcCount();
+    showToast('已歸零今日 MC 計數');
+  });
+
   els.btnMc.addEventListener('click', () => {
     if (state.viewMode === 'mc') closeMcMode();
     else openMcMode();
