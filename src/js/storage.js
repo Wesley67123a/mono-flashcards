@@ -6,16 +6,22 @@ const KEYS = {
   PROGRESS: 'mono_fc_progress_v1',
   SETTINGS: 'mono_fc_settings_v1',
   LOCAL_DECKS: 'mono_fc_local_decks_v1',
+  CUSTOM_MC: 'mono_fc_custom_mc_v1',
   ACTIVITY: 'mono_fc_activity_v1',
   GITHUB_TOKEN: 'mono_fc_gh_token_v1'
 };
 
 export const DEFAULT_SETTINGS = {
   theme: 'dark',          // 'dark' | 'light' | 'system'
+  wallpaper: 'mist',      // 'mist' | 'waves' | 'rain' | 'dust' | 'none'
   ratingMode: 'simple',   // 'simple' (2 buttons like screenshot) | 'srs' (4 SM-2 buttons)
   requeueUnknown: true,   // re-test missed cards in the same session
   shuffle: false,
   reverseSides: false,
+  typingMode: false,      // follow-along typing box on answer side
+  typingBlind: false,     // false = ghosted copywork guide, true = blind dictation
+  photoAutoCrop: true,    // auto-crop uniform margins/frames on diagrams & photos
+  photoAdaptDark: true,   // adapt diagrams & labels to dark/light mode automatically
   answerOcclusion: false, // random keyword occlusion on answer card
   occlusionRatio: 0.38,   // fraction of keywords masked when occlusion is on
   occlusionAutoFlash: false,   // auto-flash occluded blanks periodically
@@ -36,7 +42,7 @@ export const DEFAULT_SETTINGS = {
   showAnswerDirectly: false, // show back answer directly without flipping
   timerAutoNext: false,   // auto-advance to next card when countdown timer finishes
   stealthCorner: 'bottom-right', // 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
-  showShortcuts: true,
+  showShortcuts: false,
   requireFlipToRate: false,
   githubOwner: '',        // auto-detected if empty
   githubRepo: '',
@@ -89,6 +95,14 @@ export function loadLocalDecks() {
 
 export function saveLocalDecks(decks) {
   safeWrite(KEYS.LOCAL_DECKS, decks);
+}
+
+export function loadCustomMcQuestions() {
+  return safeRead(KEYS.CUSTOM_MC, []);
+}
+
+export function saveCustomMcQuestions(questions) {
+  safeWrite(KEYS.CUSTOM_MC, questions);
 }
 
 export function loadGithubToken() {

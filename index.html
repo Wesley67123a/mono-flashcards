@@ -13,16 +13,21 @@
   <link rel="stylesheet" href="./src/styles/main.css" />
 </head>
 <body>
+  <canvas id="wallpaper-canvas" class="wallpaper-canvas" aria-hidden="true"></canvas>
+
   <div id="app" class="app-shell">
-    <!-- Top Navigation Bar (Clean, Unified, In-Page Controls Only) -->
+    <!-- Minimalist Top Navigation Bar -->
     <header class="topbar" role="banner">
       <div class="topbar-inner">
         <div class="topbar-left">
+          <nav class="mode-nav" aria-label="學習模式">
+            <button id="btn-mode-study" class="mode-tab active" type="button" aria-pressed="true">背卡</button>
+            <button id="btn-bio" class="mode-tab" type="button" title="Bio 看圖認部位" aria-pressed="false">看圖</button>
+            <button id="btn-mc" class="mode-tab" type="button" title="Bio MC 圖表選擇題 (Q)" aria-pressed="false">MC</button>
+            <button id="btn-reader" class="mode-tab" type="button" title="閱讀 .docx 原檔 (W)" aria-pressed="false">原檔</button>
+          </nav>
+
           <button id="btn-chapter-picker" class="topbar-pill hidden" type="button" aria-label="選擇章節">
-            <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-            </svg>
             <span id="chapter-picker-label" class="topbar-pill-text">全部章節</span>
             <svg class="icon icon-xs chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"/>
@@ -46,13 +51,13 @@
         </div>
 
         <div class="topbar-right">
+          <button id="btn-daily-mc" class="topbar-pill" type="button" title="今日 MC 計數（點一下 +1，右鍵歸零）" aria-label="今日 MC 計數">
+            <span>MC</span>
+            <span id="daily-mc-count">0</span>
+          </button>
+
           <div class="popover-anchor">
-            <button id="btn-timer" class="topbar-pill timer-pill" type="button" title="專注倒數計時 (1 / 3 / 5 分鐘)" aria-haspopup="true" aria-expanded="false" aria-label="專注計時器">
-              <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="13" r="8"/>
-                <polyline points="12 9 12 13 14.5 14.5"/>
-                <line x1="9" y1="2" x2="15" y2="2"/>
-              </svg>
+            <button id="btn-timer" class="topbar-pill timer-pill" type="button" title="倒數計時" aria-haspopup="true" aria-expanded="false" aria-label="專注計時器">
               <span id="timer-label" class="timer-label">計時</span>
             </button>
             <div id="popover-timer" class="inpage-popover popover-right hidden" role="menu">
@@ -67,98 +72,61 @@
             </div>
           </div>
 
-          <button id="btn-occlusion" class="icon-btn" type="button" title="答案隨機遮擋 (O)" aria-label="答案隨機遮擋" aria-pressed="false">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-              <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
-              <line x1="1" y1="1" x2="23" y2="23"/>
-            </svg>
-          </button>
+          <div class="popover-anchor">
+            <button id="btn-tools" class="topbar-pill" type="button" aria-haspopup="true" aria-expanded="false" aria-label="學習輔助工具">
+              <span>工具</span>
+              <svg class="icon icon-xs chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+            <div id="popover-tools" class="inpage-popover popover-right tools-popover hidden" role="menu">
+              <button id="btn-type-toggle" class="popover-item tool-menu-btn" role="menuitemcheckbox" aria-pressed="false" type="button">
+                <span>跟打記憶</span><kbd>Y</kbd>
+              </button>
+              <button id="btn-occlusion" class="popover-item tool-menu-btn" role="menuitemcheckbox" aria-pressed="false" type="button">
+                <span>答案遮擋</span><kbd>O</kbd>
+              </button>
+              <button id="btn-shuffle" class="popover-item tool-menu-btn" role="menuitemcheckbox" aria-pressed="false" type="button">
+                <span>隨機亂序</span><kbd>X</kbd>
+              </button>
+              <button id="btn-reverse" class="popover-item tool-menu-btn" role="menuitemcheckbox" aria-pressed="false" type="button">
+                <span>題答互換</span><kbd>V</kbd>
+              </button>
+              <div class="popover-divider"></div>
+              <button id="btn-sleep-audio" class="popover-item tool-menu-btn" role="menuitemcheckbox" aria-pressed="false" type="button">
+                <span>睡眠純念答案</span>
+              </button>
+              <button id="btn-stealth" class="popover-item tool-menu-btn" role="menuitem" aria-pressed="false" type="button">
+                <span>角落偷溫</span><kbd>M</kbd>
+              </button>
+              <button id="btn-browse" class="popover-item tool-menu-btn" role="menuitem" type="button">
+                <span>卡片清單</span><kbd>B</kbd>
+              </button>
+            </div>
+          </div>
 
-          <button id="btn-shuffle" class="icon-btn" type="button" title="隨機亂序 (X)" aria-label="隨機亂序" aria-pressed="false">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="16 3 21 3 21 8"/>
-              <line x1="4" y1="20" x2="21" y2="3"/>
-              <polyline points="21 16 21 21 16 21"/>
-              <line x1="15" y1="15" x2="21" y2="21"/>
-              <line x1="4" y1="4" x2="9" y2="9"/>
-            </svg>
-          </button>
+          <div class="popover-anchor">
+            <button id="btn-wallpaper" class="icon-btn" type="button" title="動態背景" aria-haspopup="true" aria-expanded="false" aria-label="切換動態背景">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <path d="m21 15-5-5L5 21"/>
+              </svg>
+            </button>
+            <div id="popover-wallpaper" class="inpage-popover popover-right hidden" role="menu">
+              <button class="popover-item" data-wallpaper="mist" role="menuitem" type="button">晨霧流光</button>
+              <button class="popover-item" data-wallpaper="waves" role="menuitem" type="button">水墨波紋</button>
+              <button class="popover-item" data-wallpaper="rain" role="menuitem" type="button">靜夜細雨</button>
+              <button class="popover-item" data-wallpaper="dust" role="menuitem" type="button">浮光微塵</button>
+              <button class="popover-item" data-wallpaper="none" role="menuitem" type="button">純淨素色</button>
+            </div>
+          </div>
 
-          <button id="btn-reverse" class="icon-btn" type="button" title="題目與答案互換 (V)" aria-label="題目與答案互換" aria-pressed="false">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="17 1 21 5 17 9"/>
-              <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
-              <polyline points="7 23 3 19 7 15"/>
-              <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
-            </svg>
-          </button>
-
-          <button id="btn-stealth" class="icon-btn" type="button" title="角落偷溫模式 (M)" aria-label="角落偷溫模式" aria-pressed="false">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="3"/>
-              <rect x="12" y="12" width="7" height="7" rx="1.5" fill="currentColor" stroke="none"/>
-            </svg>
-          </button>
-
-          <button id="btn-reader" class="icon-btn" type="button" title="閱讀 .docx 原檔（含遮擋）(W)" aria-label="閱讀 .docx 原檔" aria-pressed="false">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-              <polyline points="14 2 14 8 20 8"/>
-              <line x1="8" y1="13" x2="16" y2="13"/>
-              <line x1="8" y1="17" x2="13" y2="17"/>
-            </svg>
-          </button>
-
-          <button id="btn-bio" class="icon-btn" type="button" title="Bio 看圖認部位" aria-label="Bio 看圖認部位" aria-pressed="false">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 18h8"/>
-              <path d="M3 22h18"/>
-              <path d="M14 22a7 7 0 1 0 0-14h-1"/>
-              <path d="M9 14h2"/>
-              <path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/>
-              <path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/>
-            </svg>
-          </button>
-
-          <button id="btn-mc" class="icon-btn" type="button" title="Bio MC 圖表選擇題 (Q)" aria-label="Bio MC 圖表選擇題" aria-pressed="false">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="3"/>
-              <path d="M8 9h8"/>
-              <path d="M8 13h5"/>
-              <path d="m14.5 16.5 1.5 1.5 3-3"/>
-            </svg>
-          </button>
-
-          <button id="btn-daily-mc" class="topbar-pill" type="button" title="今日 MC 計數（點一下 +1，右鍵歸零）" aria-label="今日 MC 計數">
-            <span>今日MC</span>
-            <span id="daily-mc-count">0</span>
-          </button>
-
-          <button id="btn-sleep-audio" class="icon-btn" type="button" title="睡眠純念答案（背景連播）" aria-label="睡眠純念答案" aria-pressed="false">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
-              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
-            </svg>
-          </button>
-
-          <button id="btn-browse" class="icon-btn" type="button" title="瀏覽卡片清單 (B)" aria-label="瀏覽卡片清單">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="8" y1="6" x2="21" y2="6"/>
-              <line x1="8" y1="12" x2="21" y2="12"/>
-              <line x1="8" y1="18" x2="21" y2="18"/>
-              <line x1="3" y1="6" x2="3.01" y2="6"/>
-              <line x1="3" y1="12" x2="3.01" y2="12"/>
-              <line x1="3" y1="18" x2="3.01" y2="18"/>
-            </svg>
-          </button>
-
-          <button id="btn-theme" class="icon-btn" type="button" title="切換深淺單色主題 (T)" aria-label="切換深淺單色主題">
-            <svg id="icon-theme-moon" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <button id="btn-theme" class="icon-btn" type="button" title="切換深淺主題 (T)" aria-label="切換深淺主題">
+            <svg id="icon-theme-moon" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
             </svg>
-            <svg id="icon-theme-sun" class="icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg id="icon-theme-sun" class="icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="5"/>
               <line x1="12" y1="1" x2="12" y2="3"/>
               <line x1="12" y1="21" x2="12" y2="23"/>
@@ -171,16 +139,20 @@
             </svg>
           </button>
 
-          <button id="btn-settings" class="icon-btn" type="button" title="設置、卡組與 GitHub (,)" aria-label="設置、卡組與 GitHub">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          <button id="btn-settings" class="icon-btn" type="button" title="設置與卡組 (,)" aria-label="設置與卡組">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="6" x2="20" y2="6"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="18" x2="20" y2="18"/>
+              <circle cx="8" cy="6" r="2" fill="var(--bg)"/>
+              <circle cx="16" cy="12" r="2" fill="var(--bg)"/>
+              <circle cx="10" cy="18" r="2" fill="var(--bg)"/>
             </svg>
           </button>
         </div>
       </div>
 
-      <!-- Sleek Progress Bar -->
+      <!-- Thin Progress Line -->
       <div class="progress-bar-row" aria-label="學習進度">
         <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track">
           <div class="progress-fill" id="progress-fill"></div>
@@ -236,6 +208,7 @@
 
         <!-- 3D Flip Flashcard -->
         <div class="card-scene" id="card-scene">
+          <input type="file" id="card-photo-input" class="sr-only" accept="image/*" />
           <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="記憶卡，點擊或按空白鍵翻面" aria-pressed="false">
             <!-- Front Face -->
             <div class="card-face card-front">
@@ -243,8 +216,22 @@
                 <span class="face-label" id="front-side-label">問題</span>
                 <div class="card-face-actions">
                   <div class="card-tags" id="front-tags"></div>
+                  <button class="card-action-btn" id="btn-tts-front" type="button" title="語音朗讀 (R)" aria-label="朗讀正面內容">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    </svg>
+                  </button>
+                  <button class="card-action-btn" id="btn-photo-front" type="button" title="加入或更換圖片（自動去背裁切）" aria-label="加入圖片">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="2.5"/>
+                      <circle cx="8.5" cy="8.5" r="1.5"/>
+                      <path d="m21 15-5-5L5 21"/>
+                    </svg>
+                  </button>
+                  <button class="card-mini-btn" id="btn-type-front" type="button" title="跟打答案記憶 (Y)">跟打</button>
                   <button class="translate-btn" id="btn-translate-front" type="button" title="翻譯正面內容 (G)" aria-label="翻譯正面內容" aria-pressed="false">
-                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M5 8l6 6"/>
                       <path d="M4 14l6-6 2-3"/>
                       <path d="M2 5h12"/>
@@ -253,8 +240,8 @@
                       <path d="M14 18h6"/>
                     </svg>
                   </button>
-                  <button class="star-btn" id="btn-star-front" type="button" title="加入星號標記 (S)" aria-label="切換星號標記" aria-pressed="false">
-                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <button class="star-btn" id="btn-star-front" type="button" title="星號標記 (S)" aria-label="切換星號標記" aria-pressed="false">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                     </svg>
                   </button>
@@ -262,27 +249,22 @@
               </div>
 
               <div class="card-face-body">
-                <button class="tts-btn" id="btn-tts-front" type="button" title="語音朗讀 (R)" aria-label="朗讀正面內容">
-                  <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-                  </svg>
-                </button>
+                <figure class="card-photo-wrap hidden" id="card-front-photo-wrap">
+                  <img id="card-front-photo" class="card-photo-img" src="" alt="卡片附圖" />
+                  <button id="btn-remove-photo-front" class="photo-remove-btn" type="button" title="移除圖片">移除</button>
+                </figure>
                 <div class="card-content" id="card-front-content"></div>
                 <div class="card-translation hidden" id="card-front-translation"></div>
                 <div class="card-hint-wrap hidden" id="card-hint-wrap">
-                  <button class="hint-toggle-btn" id="btn-hint" type="button">顯示提示 (H)</button>
+                  <button class="hint-toggle-btn" id="btn-hint" type="button">提示</button>
                   <p class="card-hint-text hidden" id="card-hint-text"></p>
                 </div>
               </div>
 
-              <div class="card-face-footer">
-                <span class="flip-prompt">點擊或按空白鍵翻卡</span>
-              </div>
+              <div class="card-face-footer"></div>
             </div>
 
-            <!-- Back Face (Answer Card with Optional Random Occlusion) -->
+            <!-- Back Face (Answer + Follow-Typing + Adaptive Photo + Occlusion) -->
             <div class="card-face card-back">
               <div class="card-face-header">
                 <span class="face-label" id="back-side-label">答案</span>
@@ -290,12 +272,26 @@
                   <div class="occlusion-bar hidden" id="occlusion-bar">
                     <button class="card-mini-btn" id="btn-cycle-occlusion" type="button" title="切換遮擋比例">38%</button>
                     <button class="card-mini-btn" id="btn-flash-occlusion" type="button" title="遮擋自動閃爍提示">閃爍</button>
-                    <button class="card-mini-btn" id="btn-reroll-occlusion" type="button" title="重新隨機遮擋">重抽遮擋</button>
-                    <button class="card-mini-btn" id="btn-reveal-occlusion" type="button" title="顯示全部被遮擋的字詞">全部顯示</button>
+                    <button class="card-mini-btn" id="btn-reroll-occlusion" type="button" title="重新隨機遮擋">重抽</button>
+                    <button class="card-mini-btn" id="btn-reveal-occlusion" type="button" title="顯示全部">全顯</button>
                   </div>
                   <div class="card-tags" id="back-tags"></div>
+                  <button class="card-action-btn" id="btn-tts-back" type="button" title="語音朗讀 (R)" aria-label="朗讀背面內容">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    </svg>
+                  </button>
+                  <button class="card-action-btn" id="btn-photo-back" type="button" title="加入或更換圖片（自動去背裁切）" aria-label="加入圖片">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="2.5"/>
+                      <circle cx="8.5" cy="8.5" r="1.5"/>
+                      <path d="m21 15-5-5L5 21"/>
+                    </svg>
+                  </button>
+                  <button class="card-mini-btn" id="btn-type-back" type="button" title="開啟 / 關閉跟打記憶 (Y)" aria-pressed="false">跟打</button>
                   <button class="translate-btn" id="btn-translate-back" type="button" title="翻譯背面內容 (G)" aria-label="翻譯背面內容" aria-pressed="false">
-                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M5 8l6 6"/>
                       <path d="M4 14l6-6 2-3"/>
                       <path d="M2 5h12"/>
@@ -304,8 +300,8 @@
                       <path d="M14 18h6"/>
                     </svg>
                   </button>
-                  <button class="star-btn" id="btn-star-back" type="button" title="加入星號標記 (S)" aria-label="切換星號標記" aria-pressed="false">
-                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <button class="star-btn" id="btn-star-back" type="button" title="星號標記 (S)" aria-label="切換星號標記" aria-pressed="false">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                     </svg>
                   </button>
@@ -314,20 +310,39 @@
 
               <div class="card-face-body">
                 <div class="card-back-question hidden" id="card-back-question"></div>
-                <button class="tts-btn" id="btn-tts-back" type="button" title="語音朗讀 (R)" aria-label="朗讀背面內容">
-                  <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-                  </svg>
-                </button>
+                <figure class="card-photo-wrap hidden" id="card-back-photo-wrap">
+                  <img id="card-back-photo" class="card-photo-img" src="" alt="卡片附圖" />
+                  <button id="btn-remove-photo-back" class="photo-remove-btn" type="button" title="移除圖片">移除</button>
+                </figure>
                 <div class="card-content" id="card-back-content"></div>
+
+                <!-- Follow-Along Copywork & Recall Typing System -->
+                <div class="typing-panel hidden" id="typing-panel">
+                  <div class="typing-head">
+                    <span class="typing-status" id="typing-status">跟打 · 0 / 0</span>
+                    <div class="typing-actions">
+                      <button class="card-mini-btn" id="btn-typing-blind" type="button" title="切換描紅跟打 / 隱藏默寫">默寫</button>
+                      <button class="card-mini-btn" id="btn-typing-reset" type="button" title="清空重打">重打</button>
+                    </div>
+                  </div>
+                  <div class="typing-guide" id="typing-guide" aria-live="off"></div>
+                  <textarea
+                    id="typing-input"
+                    class="typing-input"
+                    rows="2"
+                    spellcheck="false"
+                    autocapitalize="off"
+                    autocomplete="off"
+                    placeholder="照著上方答案輸入以加深記憶（打完按 Enter 下一張）..."
+                  ></textarea>
+                </div>
+
                 <div class="card-translation hidden" id="card-back-translation"></div>
                 <p class="card-back-hint hidden" id="card-back-hint"></p>
               </div>
 
               <div class="card-face-footer">
-                <span class="flip-prompt" id="back-flip-prompt">點擊翻回問題 · 選擇下方按鈕繼續</span>
+                <span class="flip-prompt sr-only" id="back-flip-prompt"></span>
               </div>
             </div>
           </div>
@@ -335,24 +350,16 @@
 
         <!-- Rating Controls -->
         <div class="rating-zone" id="rating-zone">
-          <p class="rating-prompt" id="rating-prompt">知道答案嗎？</p>
+          <p class="rating-prompt sr-only" id="rating-prompt">知道答案嗎？</p>
 
-          <!-- Default 2-Button Simple Mode -->
+          <!-- Clean 2-Button Simple Mode -->
           <div class="rating-buttons-simple" id="rating-simple">
             <button id="btn-unknown" class="pill-btn pill-btn-secondary" type="button">
-              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/>
-              </svg>
               <span>不知道</span>
-              <kbd class="btn-kbd">1</kbd>
             </button>
 
             <button id="btn-known" class="pill-btn pill-btn-primary" type="button">
-              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
-              </svg>
               <span>知道</span>
-              <kbd class="btn-kbd">2</kbd>
             </button>
           </div>
 
@@ -478,10 +485,11 @@
         <div class="bio-toolbar">
           <div class="bio-diagram-tabs" id="bio-diagram-tabs"></div>
           <div class="bio-actions">
-            <button id="btn-bio-mode" class="chip-btn active" type="button">隨機 X / Y 標識</button>
-            <button id="btn-bio-reroll" class="chip-btn" type="button">重抽 X / Y</button>
+            <button id="btn-bio-photo-adapt" class="chip-btn active" type="button" title="自動裁切白邊並適應深淺色模式">智能去背</button>
+            <button id="btn-bio-mode" class="chip-btn active" type="button">隨機 X / Y</button>
+            <button id="btn-bio-reroll" class="chip-btn" type="button">重抽</button>
             <button id="btn-bio-reveal" class="chip-btn" type="button">全部揭曉</button>
-            <button id="btn-bio-back" class="chip-btn" type="button">返回背誦</button>
+            <button id="btn-bio-back" class="chip-btn" type="button">返回</button>
           </div>
         </div>
 
@@ -500,12 +508,14 @@
         <div class="mc-toolbar">
           <div class="mc-toolbar-left">
             <span class="mc-title-badge" id="mc-topic-badge">HKDSE Bio MC</span>
-            <span class="mc-score-pill" id="mc-score-pill">答對 0 / 5</span>
+            <span class="mc-score-pill" id="mc-score-pill">答對 0 / 8</span>
           </div>
           <div class="mc-toolbar-actions">
-            <button id="btn-mc-shuffle" class="chip-btn" type="button">隨機順序</button>
-            <button id="btn-mc-reset" class="chip-btn" type="button">重新作答</button>
-            <button id="btn-mc-back" class="chip-btn" type="button">返回背誦</button>
+            <button id="btn-mc-add" class="chip-btn" type="button">＋ 新增圖片題</button>
+            <button id="btn-mc-photo-adapt" class="chip-btn active" type="button" title="自動裁切白邊並適應深淺色模式">智能去背</button>
+            <button id="btn-mc-shuffle" class="chip-btn" type="button">亂序</button>
+            <button id="btn-mc-reset" class="chip-btn" type="button">重做</button>
+            <button id="btn-mc-back" class="chip-btn" type="button">返回</button>
           </div>
         </div>
 
@@ -531,7 +541,7 @@
 
           <div class="mc-footer-nav">
             <button id="btn-mc-prev" class="chip-btn" type="button">‹ 上一題</button>
-            <span class="mc-progress-label" id="mc-progress-label">1 / 5</span>
+            <span class="mc-progress-label" id="mc-progress-label">1 / 8</span>
             <button id="btn-mc-next" class="chip-btn" type="button">下一題 ›</button>
           </div>
         </article>
@@ -1016,24 +1026,62 @@ Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學�
         </section>
 
         <section class="settings-section">
-          <h3 class="section-heading">外觀與背誦模式</h3>
+          <h3 class="section-heading">外觀、動態桌布與智能圖片</h3>
 
           <div class="setting-row">
             <div>
-              <div class="setting-name">單色主題</div>
-              <div class="setting-desc">純黑白灰高對比，降低視覺疲勞</div>
+              <div class="setting-name">主題色調</div>
+              <div class="setting-desc">切換深色或淺色模式，圖片與背景會自動隨之調整</div>
             </div>
             <select id="set-theme" class="mono-select">
-              <option value="dark">深色單色</option>
-              <option value="light">淺色單色</option>
+              <option value="dark">深色</option>
+              <option value="light">淺色</option>
               <option value="system">跟隨系統</option>
             </select>
           </div>
 
           <div class="setting-row">
             <div>
+              <div class="setting-name">動態背景</div>
+              <div class="setting-desc">極簡低干擾動態環境背景</div>
+            </div>
+            <select id="set-wallpaper" class="mono-select">
+              <option value="mist">晨霧流光</option>
+              <option value="waves">水墨波紋</option>
+              <option value="rain">靜夜細雨</option>
+              <option value="dust">浮光微塵</option>
+              <option value="none">純淨素色</option>
+            </select>
+          </div>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">跟打記憶模式</div>
+              <div class="setting-desc">於答案面顯示跟打輸入框，照著答案輸入加深記憶</div>
+            </div>
+            <input type="checkbox" id="set-typing-mode" class="mono-toggle" />
+          </label>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">圖片自動裁切白邊與去背</div>
+              <div class="setting-desc">自動偵測截圖或生物圖表外框空白並裁切去背</div>
+            </div>
+            <input type="checkbox" id="set-photo-autocrop" class="mono-toggle" />
+          </label>
+
+          <label class="setting-row toggle-row">
+            <div>
+              <div class="setting-name">圖片深色模式自適應</div>
+              <div class="setting-desc">深色模式下自動反轉圖表黑字與線條，消除刺眼白底</div>
+            </div>
+            <input type="checkbox" id="set-photo-adapt-dark" class="mono-toggle" />
+          </label>
+
+          <div class="setting-row">
+            <div>
               <div class="setting-name">評分按鈕模式</div>
-              <div class="setting-desc">雙按鈕最簡潔，或啟用 Anki 風格 SM-2 四按鈕</div>
+              <div class="setting-desc">雙按鈕最簡潔，或啟用 SM-2 四按鈕</div>
             </div>
             <select id="set-rating-mode" class="mono-select">
               <option value="simple">簡潔（不知道 / 知道）</option>
@@ -1124,6 +1172,100 @@ Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學�
     </div>
   </div>
 
+  <!-- Modal: Add Custom Photo MC Question -->
+  <div id="modal-mc-add" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-mc-add-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="modal-mc-add-title" class="drawer-title">新增圖片選擇題 (MC)</h2>
+        <p class="drawer-subtitle">上傳或直接貼上截圖，系統會自動去背裁切並適應深色模式</p>
+      </div>
+      <button class="icon-btn" data-close-overlay type="button" aria-label="關閉視窗">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="mc-upload-zone" id="mc-upload-zone">
+        <input type="file" id="mc-photo-input" class="sr-only" accept="image/*" />
+        <img id="mc-upload-preview" class="mc-upload-preview hidden" src="" alt="預覽圖片" />
+        <div id="mc-upload-placeholder" class="mc-upload-placeholder">
+          <button id="btn-mc-pick-photo" class="small-btn small-btn-secondary" type="button">選擇圖片或按 Ctrl+V 貼上截圖</button>
+        </div>
+      </div>
+
+      <label class="field">
+        <span class="field-label">題目內容</span>
+        <textarea id="mc-new-question" class="mono-textarea" rows="3" placeholder="輸入題目敘述..."></textarea>
+      </label>
+
+      <div class="form-row-2">
+        <label class="field">
+          <span class="field-label">選項 A</span>
+          <input type="text" id="mc-new-a" class="mono-input" placeholder="A 內容" />
+        </label>
+        <label class="field">
+          <span class="field-label">A 解析（選填）</span>
+          <input type="text" id="mc-new-why-a" class="mono-input" placeholder="為何正確或錯誤" />
+        </label>
+      </div>
+
+      <div class="form-row-2">
+        <label class="field">
+          <span class="field-label">選項 B</span>
+          <input type="text" id="mc-new-b" class="mono-input" placeholder="B 內容" />
+        </label>
+        <label class="field">
+          <span class="field-label">B 解析（選填）</span>
+          <input type="text" id="mc-new-why-b" class="mono-input" placeholder="為何正確或錯誤" />
+        </label>
+      </div>
+
+      <div class="form-row-2">
+        <label class="field">
+          <span class="field-label">選項 C</span>
+          <input type="text" id="mc-new-c" class="mono-input" placeholder="C 內容" />
+        </label>
+        <label class="field">
+          <span class="field-label">C 解析（選填）</span>
+          <input type="text" id="mc-new-why-c" class="mono-input" placeholder="為何正確或錯誤" />
+        </label>
+      </div>
+
+      <div class="form-row-2">
+        <label class="field">
+          <span class="field-label">選項 D</span>
+          <input type="text" id="mc-new-d" class="mono-input" placeholder="D 內容" />
+        </label>
+        <label class="field">
+          <span class="field-label">D 解析（選填）</span>
+          <input type="text" id="mc-new-why-d" class="mono-input" placeholder="為何正確或錯誤" />
+        </label>
+      </div>
+
+      <div class="form-row-2">
+        <label class="field">
+          <span class="field-label">正確答案</span>
+          <select id="mc-new-answer" class="mono-select">
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">主題標籤（選填）</span>
+          <input type="text" id="mc-new-topic" class="mono-input" placeholder="例如：Ch. 10 植物運輸" />
+        </label>
+      </div>
+
+      <div class="modal-actions-row">
+        <button id="btn-mc-save-new" class="small-btn small-btn-primary" type="button">儲存題目</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Keyboard Shortcuts Cheat Sheet -->
   <div id="modal-shortcuts" class="modal modal-sm hidden" role="dialog" aria-modal="true" aria-labelledby="modal-shortcuts-title">
     <div class="modal-header">
@@ -1138,19 +1280,15 @@ Spaced Repetition,間隔重複：在快遺忘前再次複習,SM-2 演算法,學�
     <div class="modal-body">
       <div class="shortcut-grid">
         <div class="shortcut-item"><span>翻轉卡片</span><kbd>Space</kbd></div>
-        <div class="shortcut-item"><span>不知道 / 重來</span><span><kbd>1</kbd> 或 <kbd>←</kbd></span></div>
-        <div class="shortcut-item"><span>知道 / 困難</span><span><kbd>2</kbd> 或 <kbd>→</kbd></span></div>
-        <div class="shortcut-item"><span>SM-2 良好 / 簡單</span><span><kbd>3</kbd> / <kbd>4</kbd></span></div>
+        <div class="shortcut-item"><span>跟打記憶開關</span><kbd>Y</kbd></div>
+        <div class="shortcut-item"><span>不知道 / 知道</span><span><kbd>1</kbd> / <kbd>2</kbd></span></div>
         <div class="shortcut-item"><span>答案隨機遮擋</span><kbd>O</kbd></div>
+        <div class="shortcut-item"><span>翻譯內容</span><kbd>G</kbd></div>
         <div class="shortcut-item"><span>語音朗讀</span><kbd>R</kbd></div>
         <div class="shortcut-item"><span>切換星號標記</span><kbd>S</kbd></div>
-        <div class="shortcut-item"><span>顯示提示</span><kbd>H</kbd></div>
-        <div class="shortcut-item"><span>復原上一步</span><kbd>Z</kbd></div>
-        <div class="shortcut-item"><span>隨機亂序</span><kbd>X</kbd></div>
-        <div class="shortcut-item"><span>題目答案互換</span><kbd>V</kbd></div>
-        <div class="shortcut-item"><span>開啟卡片清單</span><kbd>B</kbd></div>
-        <div class="shortcut-item"><span>開啟卡組與設置</span><span><kbd>D</kbd> 或 <kbd>,</kbd></span></div>
-        <div class="shortcut-item"><span>切換深淺單色</span><kbd>T</kbd></div>
+        <div class="shortcut-item"><span>MC 圖表題庫</span><kbd>Q</kbd></div>
+        <div class="shortcut-item"><span>角落偷溫模式</span><kbd>M</kbd></div>
+        <div class="shortcut-item"><span>切換深淺主題</span><kbd>T</kbd></div>
       </div>
     </div>
   </div>

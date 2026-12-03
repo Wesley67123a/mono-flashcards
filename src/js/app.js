@@ -12,6 +12,16 @@ import { parseDeckContent, exportDeck, isSupportedDeckFile, titleFromFilename } 
 import { parseDocxArrayBuffer } from './docx.js';
 import { BIO_DIAGRAMS } from './bioDiagrams.js';
 import { MC_QUESTIONS } from './mcBank.js';
+import { initWallpaper, updateWallpaper } from './wallpaper.js';
+import { extractTypableText, evaluateTyping } from './typing.js';
+import {
+  processAdaptivePhoto,
+  remapPercentCoords,
+  saveCardPhoto,
+  getCardPhoto,
+  deleteCardPhoto,
+  fileToOptimizedDataUrl
+} from './photoSystem.js';
 import {
   defaultCardProgress,
   getCardStatus,
@@ -26,6 +36,8 @@ import {
   saveProgressMap,
   loadLocalDecks,
   saveLocalDecks,
+  loadCustomMcQuestions,
+  saveCustomMcQuestions,
   loadGithubToken,
   saveGithubToken,
   recordReviewActivity,
@@ -142,11 +154,16 @@ const state = {
     revealedIds: new Set()
   },
   mc: {
-    order: MC_QUESTIONS.map((_, i) => i),
+    order: [],
     idx: 0,
     answers: {}, // { [questionId]: 'A' | 'B' | 'C' | 'D' }
     shuffled: false
   },
+  customMcQuestions: loadCustomMcQuestions(),
+  pendingMcPhotoRaw: '',
+  typingTarget: '',
+  typingComposing: false,
+  photoRenderSeq: 0,
 
   // Countdown timer state (1 / 3 / 5 min)
   timer: {
@@ -170,6 +187,8 @@ const $ = (id) => document.getElementById(id);
 
 const els = {
   root: document.documentElement,
+  wallpaperCanvas: $('wallpaper-canvas'),
+  btnModeStudy: $('btn-mode-study'),
   btnChapterPicker: $('btn-chapter-picker'),
   chapterPickerLabel: $('chapter-picker-label'),
   btnFilterPicker: $('btn-filter-picker'),
@@ -182,6 +201,11 @@ const els = {
   btnTimerPause: $('btn-timer-pause'),
   btnTimerStop: $('btn-timer-stop'),
   btnTimerAutoNext: $('btn-timer-autonext'),
+  btnTools: $('btn-tools'),
+  popoverTools: $('popover-tools'),
+  btnTypeToggle: $('btn-type-toggle'),
+  btnWallpaper: $('btn-wallpaper'),
+  popoverWallpaper: $('popover-wallpaper'),
   btnOcclusion: $('btn-occlusion'),
   btnShuffle: $('btn-shuffle'),
   btnReverse: $('btn-reverse'),
@@ -210,6 +234,8 @@ const els = {
   mcStage: $('mc-stage'),
   mcTopicBadge: $('mc-topic-badge'),
   mcScorePill: $('mc-score-pill'),
+  btnMcAdd: $('btn-mc-add'),
+  btnMcPhotoAdapt: $('btn-mc-photo-adapt'),
   btnMcShuffle: $('btn-mc-shuffle'),
   btnMcReset: $('btn-mc-reset'),
   btnMcBack: $('btn-mc-back'),
@@ -226,10 +252,12 @@ const els = {
   mcProgressLabel: $('mc-progress-label'),
   btnMcNext: $('btn-mc-next'),
   bioDiagramTabs: $('bio-diagram-tabs'),
+  btnBioPhotoAdapt: $('btn-bio-photo-adapt'),
   btnBioMode: $('btn-bio-mode'),
   btnBioReroll: $('btn-bio-reroll'),
   btnBioReveal: $('btn-bio-reveal'),
   btnBioBack: $('btn-bio-back'),
+  bioCanvasWrap: $('bio-canvas-wrap'),
   bioDiagramImg: $('bio-diagram-img'),
   bioPinsLayer: $('bio-pins-layer'),
   bioQaPanel: $('bio-qa-panel'),
@@ -266,6 +294,7 @@ const els = {
   btnUndo: $('btn-undo'),
 
   cardScene: $('card-scene'),
+  cardPhotoInput: $('card-photo-input'),
   flashcard: $('flashcard'),
   frontSideLabel: $('front-side-label'),
   backSideLabel: $('back-side-label'),
@@ -276,6 +305,22 @@ const els = {
   btnFlashOcclusion: $('btn-flash-occlusion'),
   btnRerollOcclusion: $('btn-reroll-occlusion'),
   btnRevealOcclusion: $('btn-reveal-occlusion'),
+  btnPhotoFront: $('btn-photo-front'),
+  btnPhotoBack: $('btn-photo-back'),
+  cardFrontPhotoWrap: $('card-front-photo-wrap'),
+  cardFrontPhoto: $('card-front-photo'),
+  btnRemovePhotoFront: $('btn-remove-photo-front'),
+  cardBackPhotoWrap: $('card-back-photo-wrap'),
+  cardBackPhoto: $('card-back-photo'),
+  btnRemovePhotoBack: $('btn-remove-photo-back'),
+  btnTypeFront: $('btn-type-front'),
+  btnTypeBack: $('btn-type-back'),
+  typingPanel: $('typing-panel'),
+  typingStatus: $('typing-status'),
+  btnTypingBlind: $('btn-typing-blind'),
+  btnTypingReset: $('btn-typing-reset'),
+  typingGuide: $('typing-guide'),
+  typingInput: $('typing-input'),
   btnStarFront: $('btn-star-front'),
   btnStarBack: $('btn-star-back'),
   btnTranslateFront: $('btn-translate-front'),
@@ -349,6 +394,24 @@ const els = {
   btnPickFiles: $('btn-pick-files'),
   guideUploadLink: $('guide-upload-link'),
 
+  modalMcAdd: $('modal-mc-add'),
+  mcPhotoInput: $('mc-photo-input'),
+  mcUploadPreview: $('mc-upload-preview'),
+  mcUploadPlaceholder: $('mc-upload-placeholder'),
+  btnMcPickPhoto: $('btn-mc-pick-photo'),
+  mcNewQuestion: $('mc-new-question'),
+  mcNewA: $('mc-new-a'),
+  mcNewWhyA: $('mc-new-why-a'),
+  mcNewB: $('mc-new-b'),
+  mcNewWhyB: $('mc-new-why-b'),
+  mcNewC: $('mc-new-c'),
+  mcNewWhyC: $('mc-new-why-c'),
+  mcNewD: $('mc-new-d'),
+  mcNewWhyD: $('mc-new-why-d'),
+  mcNewAnswer: $('mc-new-answer'),
+  mcNewTopic: $('mc-new-topic'),
+  btnMcSaveNew: $('btn-mc-save-new'),
+
   modalSettings: $('modal-settings'),
   settingsActiveDeckSub: $('settings-active-deck-sub'),
   settingsTabs: $('settings-tabs'),
@@ -366,6 +429,10 @@ const els = {
   statsDue: $('stats-due'),
   activityBars: $('activity-bars'),
   setTheme: $('set-theme'),
+  setWallpaper: $('set-wallpaper'),
+  setTypingMode: $('set-typing-mode'),
+  setPhotoAutocrop: $('set-photo-autocrop'),
+  setPhotoAdaptDark: $('set-photo-adapt-dark'),
   setRatingMode: $('set-rating-mode'),
   setFontSize: $('set-font-size'),
   setOcclusion: $('set-occlusion'),
@@ -631,7 +698,47 @@ function applySettingsToUI() {
   els.iconMoon.classList.toggle('hidden', effectiveTheme === 'dark');
   els.iconSun.classList.toggle('hidden', effectiveTheme !== 'dark');
 
-  // Topbar toggle states
+  // Dynamic ambient wallpaper sync
+  const wpMode = s.wallpaper || 'mist';
+  updateWallpaper({ mode: wpMode, theme: effectiveTheme, isPaused: state.stealthActive });
+  if (els.setWallpaper) els.setWallpaper.value = wpMode;
+  if (els.popoverWallpaper) {
+    els.popoverWallpaper.querySelectorAll('[data-wallpaper]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.wallpaper === wpMode);
+    });
+  }
+
+  // Mode switcher & topbar toggle states
+  if (els.btnModeStudy) {
+    const inStudy = state.viewMode === 'study';
+    els.btnModeStudy.classList.toggle('active', inStudy);
+    els.btnModeStudy.setAttribute('aria-pressed', String(inStudy));
+  }
+  els.btnBio.classList.toggle('active', state.viewMode === 'bio');
+  els.btnBio.setAttribute('aria-pressed', String(state.viewMode === 'bio'));
+  els.btnMc.classList.toggle('active', state.viewMode === 'mc');
+  els.btnMc.setAttribute('aria-pressed', String(state.viewMode === 'mc'));
+
+  const typingOn = Boolean(s.typingMode);
+  if (els.btnTypeToggle) {
+    els.btnTypeToggle.classList.toggle('active', typingOn);
+    els.btnTypeToggle.setAttribute('aria-pressed', String(typingOn));
+  }
+  if (els.btnTypeBack) {
+    els.btnTypeBack.classList.toggle('active', typingOn);
+    els.btnTypeBack.setAttribute('aria-pressed', String(typingOn));
+  }
+  if (els.setTypingMode) els.setTypingMode.checked = typingOn;
+  if (els.btnTypingBlind) {
+    els.btnTypingBlind.classList.toggle('active', Boolean(s.typingBlind));
+  }
+
+  const photoSmartOn = Boolean(s.photoAutoCrop || s.photoAdaptDark);
+  if (els.setPhotoAutocrop) els.setPhotoAutocrop.checked = Boolean(s.photoAutoCrop);
+  if (els.setPhotoAdaptDark) els.setPhotoAdaptDark.checked = Boolean(s.photoAdaptDark);
+  if (els.btnBioPhotoAdapt) els.btnBioPhotoAdapt.classList.toggle('active', photoSmartOn);
+  if (els.btnMcPhotoAdapt) els.btnMcPhotoAdapt.classList.toggle('active', photoSmartOn);
+
   els.btnOcclusion.classList.toggle('active', Boolean(s.answerOcclusion));
   els.btnOcclusion.setAttribute('aria-pressed', String(Boolean(s.answerOcclusion)));
   els.btnShuffle.classList.toggle('active', Boolean(s.shuffle));
@@ -678,6 +785,16 @@ function applySettingsToUI() {
   els.btnReaderReveal.classList.toggle('hidden', !occOn);
   els.btnReader.classList.toggle('active', state.viewMode === 'reader');
   els.btnReader.setAttribute('aria-pressed', String(state.viewMode === 'reader'));
+
+  // Re-adapt visible photos immediately when theme or photo settings change
+  if (state.viewMode === 'bio') {
+    renderBioStage();
+  } else if (state.viewMode === 'mc') {
+    renderMcStage();
+  } else if (state.viewMode === 'study') {
+    const cur = getCurrentItem();
+    if (cur) renderCardPhoto(cur.card);
+  }
 
   const fCount = String(s.occlusionFlashCount ?? '2');
   els.flashCountPresets.querySelectorAll('.chip-btn').forEach((btn) => {
@@ -1148,6 +1265,7 @@ function enterStealthMode() {
     exitReaderMode();
   }
   state.stealthActive = true;
+  updateWallpaper({ isPaused: true });
   els.stealthOverlay.classList.remove('hidden');
   els.btnStealth.classList.add('active');
   els.btnStealth.setAttribute('aria-pressed', 'true');
@@ -1156,9 +1274,81 @@ function enterStealthMode() {
 
 function exitStealthMode() {
   state.stealthActive = false;
+  updateWallpaper({ isPaused: false });
   els.stealthOverlay.classList.add('hidden');
   els.btnStealth.classList.remove('active');
   els.btnStealth.setAttribute('aria-pressed', 'false');
+}
+
+async function renderCardPhoto(card) {
+  if (!card) return;
+  const seq = ++state.photoRenderSeq;
+  const rawPhoto = card.image || (await getCardPhoto(card.id));
+  if (seq !== state.photoRenderSeq) return;
+
+  if (!rawPhoto) {
+    els.cardFrontPhotoWrap.classList.add('hidden');
+    els.cardBackPhotoWrap.classList.add('hidden');
+    els.cardFrontPhoto.removeAttribute('src');
+    els.cardBackPhoto.removeAttribute('src');
+    return;
+  }
+
+  const theme = resolveTheme(state.settings.theme);
+  const { url } = await processAdaptivePhoto(rawPhoto, {
+    theme,
+    autoCrop: Boolean(state.settings.photoAutoCrop),
+    adaptDark: Boolean(state.settings.photoAdaptDark)
+  });
+  if (seq !== state.photoRenderSeq) return;
+
+  els.cardFrontPhoto.src = url;
+  els.cardBackPhoto.src = url;
+  els.cardFrontPhotoWrap.classList.remove('hidden');
+  els.cardBackPhotoWrap.classList.remove('hidden');
+}
+
+function refreshTypingProgress() {
+  const target = state.typingTarget || '';
+  const typed = els.typingInput.value || '';
+  const blind = Boolean(state.settings.typingBlind);
+  const res = evaluateTyping(target, typed, { blind });
+
+  els.typingGuide.innerHTML = res.html;
+  els.typingPanel.classList.toggle('is-complete', res.completed);
+  if (res.completed) {
+    els.typingStatus.textContent = `✓ 完成跟打 · ${res.total} 字 (${res.accuracy}%) — 按 Enter 下一張`;
+  } else {
+    els.typingStatus.textContent = `${blind ? '默寫' : '跟打'} · ${res.typedLen} / ${res.total} (${res.accuracy}%)`;
+  }
+  return res;
+}
+
+function syncTypingPanel(card, { focusInput = false } = {}) {
+  const enabled = Boolean(state.settings.typingMode);
+  els.btnTypeBack.classList.toggle('active', enabled);
+  els.btnTypeBack.setAttribute('aria-pressed', String(enabled));
+  if (els.btnTypeToggle) {
+    els.btnTypeToggle.classList.toggle('active', enabled);
+    els.btnTypeToggle.setAttribute('aria-pressed', String(enabled));
+  }
+
+  if (!enabled || !card) {
+    els.typingPanel.classList.add('hidden');
+    state.typingTarget = '';
+    return;
+  }
+
+  const reversed = state.settings.reverseSides;
+  const answerRaw = reversed ? card.front : card.back;
+  state.typingTarget = extractTypableText(answerRaw);
+  els.typingInput.value = '';
+  els.typingPanel.classList.remove('hidden');
+  refreshTypingProgress();
+
+  if (focusInput && state.isFlipped) {
+    setTimeout(() => els.typingInput.focus(), 60);
+  }
 }
 
 function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
@@ -1208,8 +1398,8 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   els.btnNextCard.disabled = state.queue.length <= 1;
 
   // Side labels
-  els.frontSideLabel.textContent = reversed ? '答案面（反轉）' : '問題';
-  els.backSideLabel.textContent = reversed ? '問題面（反轉）' : '答案';
+  els.frontSideLabel.textContent = reversed ? '答案（反轉）' : '問題';
+  els.backSideLabel.textContent = reversed ? '問題（反轉）' : '答案';
 
   // Tags
   const tagsHtml = (card.tags || [])
@@ -1245,6 +1435,7 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   }
 
   renderAnswerFaceOnly(card);
+  renderCardPhoto(card);
 
   // Hint handling
   state.hintRevealed = false;
@@ -1261,8 +1452,8 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
     els.cardBackHint.classList.add('hidden');
   }
 
-  // Reset flip instantaneously without leaking next answer
-  state.isFlipped = Boolean(state.settings.showAnswerDirectly);
+  // Open directly to answer side if showAnswerDirectly OR typingMode is active
+  state.isFlipped = Boolean(state.settings.showAnswerDirectly || state.settings.typingMode);
   els.cardScene.classList.remove('card-exit-left', 'card-exit-right', 'card-enter');
   els.flashcard.classList.add('is-resetting');
   els.flashcard.classList.toggle('is-flipped', state.isFlipped);
@@ -1270,6 +1461,8 @@ function renderCurrentCard({ animateEnter = false, autoSpeak = false } = {}) {
   els.flashcard.setAttribute('aria-pressed', String(state.isFlipped));
   void els.flashcard.offsetWidth;
   els.flashcard.classList.remove('is-resetting');
+
+  syncTypingPanel(card, { focusInput: Boolean(state.settings.typingMode) });
 
   if (animateEnter) {
     els.cardScene.classList.add('card-enter');
@@ -1300,6 +1493,10 @@ function flipCard() {
   els.flashcard.setAttribute('aria-pressed', String(state.isFlipped));
   syncOcclusionFlashLoop();
   renderStealthCard();
+
+  if (state.isFlipped && state.settings.typingMode) {
+    setTimeout(() => els.typingInput.focus(), 60);
+  }
 
   if (state.isFlipped && state.settings.autoSpeakBack && isTtsSupported() && !state.settings.protectBgAudio) {
     speakCurrentSide(false);
@@ -1599,9 +1796,23 @@ function closeTimerPopover() {
   els.btnTimer.setAttribute('aria-expanded', 'false');
 }
 
+function closeToolsPopover() {
+  if (!els.popoverTools) return;
+  els.popoverTools.classList.add('hidden');
+  els.btnTools.setAttribute('aria-expanded', 'false');
+}
+
+function closeWallpaperPopover() {
+  if (!els.popoverWallpaper) return;
+  els.popoverWallpaper.classList.add('hidden');
+  els.btnWallpaper.setAttribute('aria-expanded', 'false');
+}
+
 function closeAllPopovers() {
   closeFilterPopover();
   closeTimerPopover();
+  closeToolsPopover();
+  closeWallpaperPopover();
 }
 
 function openOverlay(el) {
@@ -1613,8 +1824,15 @@ function openOverlay(el) {
 }
 
 function closeOverlays() {
-  for (const el of [els.modalChapters, els.drawerBrowse, els.modalCreator, els.modalSettings, els.modalShortcuts]) {
-    el.classList.add('hidden');
+  for (const el of [
+    els.modalChapters,
+    els.drawerBrowse,
+    els.modalCreator,
+    els.modalMcAdd,
+    els.modalSettings,
+    els.modalShortcuts
+  ]) {
+    if (el) el.classList.add('hidden');
   }
   els.backdrop.classList.add('hidden');
   state.activeOverlay = null;
@@ -2307,8 +2525,14 @@ function openBioMode() {
   els.emptyStage.classList.add('hidden');
   els.readerStage.classList.add('hidden');
   els.mcStage.classList.add('hidden');
+  if (els.btnModeStudy) {
+    els.btnModeStudy.classList.remove('active');
+    els.btnModeStudy.setAttribute('aria-pressed', 'false');
+  }
   els.btnMc.setAttribute('aria-pressed', 'false');
   els.btnMc.classList.remove('active');
+  els.btnReader.setAttribute('aria-pressed', 'false');
+  els.btnReader.classList.remove('active');
   els.bioStage.classList.remove('hidden');
   els.btnBio.setAttribute('aria-pressed', 'true');
   els.btnBio.classList.add('active');
@@ -2321,22 +2545,47 @@ function closeBioMode() {
   els.bioStage.classList.add('hidden');
   els.btnBio.setAttribute('aria-pressed', 'false');
   els.btnBio.classList.remove('active');
+  if (els.btnModeStudy) {
+    els.btnModeStudy.classList.add('active');
+    els.btnModeStudy.setAttribute('aria-pressed', 'true');
+  }
+  els.studyStage.classList.remove('hidden');
   renderCurrentCard();
 }
 
+function getAllMcQuestions() {
+  return [...MC_QUESTIONS, ...(state.customMcQuestions || [])];
+}
+
+function ensureMcOrder() {
+  const all = getAllMcQuestions();
+  if (state.mc.order.length !== all.length) {
+    const indices = all.map((_, i) => i);
+    state.mc.order = state.mc.shuffled ? indices.sort(() => Math.random() - 0.5) : indices;
+    if (state.mc.idx >= all.length) state.mc.idx = 0;
+  }
+  return all;
+}
+
 function getActiveMcQuestion() {
+  const all = ensureMcOrder();
   const qIndex = state.mc.order[state.mc.idx] ?? 0;
-  return MC_QUESTIONS[qIndex] || MC_QUESTIONS[0];
+  return all[qIndex] || all[0];
 }
 
 function openMcMode() {
   stopSpeaking();
   state.viewMode = 'mc';
+  ensureMcOrder();
   els.studyStage.classList.add('hidden');
   els.completeStage.classList.add('hidden');
   els.emptyStage.classList.add('hidden');
   els.readerStage.classList.add('hidden');
   els.bioStage.classList.add('hidden');
+  if (els.btnModeStudy) {
+    els.btnModeStudy.classList.remove('active');
+    els.btnModeStudy.setAttribute('aria-pressed', 'false');
+  }
   els.btnBio.setAttribute('aria-pressed', 'false');
   els.btnBio.classList.remove('active');
   els.btnReader.setAttribute('aria-pressed', 'false');
@@ -2352,6 +2601,11 @@ function closeMcMode() {
   els.mcStage.classList.add('hidden');
   els.btnMc.setAttribute('aria-pressed', 'false');
   els.btnMc.classList.remove('active');
+  if (els.btnModeStudy) {
+    els.btnModeStudy.classList.add('active');
+    els.btnModeStudy.setAttribute('aria-pressed', 'true');
+  }
+  els.studyStage.classList.remove('hidden');
   renderCurrentCard();
 }
 
@@ -2362,22 +2616,52 @@ function selectMcOption(letter) {
   renderMcStage();
 }
 
+let mcPhotoSeq = 0;
+async function renderMcDiagramAdaptive(q) {
+  const seq = ++mcPhotoSeq;
+  if (!q || !q.diagram) {
+    els.mcDiagramWrap.classList.add('hidden');
+    els.mcDiagramImg.removeAttribute('src');
+    return;
+  }
+  els.mcDiagramWrap.classList.remove('hidden');
+  const rawSrc = q.diagram.startsWith('idb:') ? await getCardPhoto(q.diagram) : q.diagram;
+  if (seq !== mcPhotoSeq || !rawSrc) return;
+
+  const autoCrop = Boolean(state.settings.photoAutoCrop);
+  const adaptDark = Boolean(state.settings.photoAdaptDark);
+  els.mcDiagramWrap.classList.toggle('is-raw-photo', !autoCrop && !adaptDark);
+
+  const theme = resolveTheme(state.settings.theme);
+  const { url } = await processAdaptivePhoto(rawSrc, { theme, autoCrop, adaptDark });
+  if (seq !== mcPhotoSeq) return;
+  els.mcDiagramImg.src = url;
+  els.mcDiagramImg.alt = `Question ${q.id} Diagram`;
+}
+
 function renderMcStage() {
+  const all = ensureMcOrder();
   const q = getActiveMcQuestion();
   if (!q) return;
 
   const total = state.mc.order.length;
   const chosen = state.mc.answers[q.id] || '';
-  const correctCount = MC_QUESTIONS.filter((item) => state.mc.answers[item.id] === item.answer).length;
+  const correctCount = all.filter((item) => state.mc.answers[item.id] === item.answer).length;
   const answeredCount = Object.keys(state.mc.answers).length;
 
   els.mcTopicBadge.textContent = q.topic || 'HKDSE Bio MC';
   els.mcScorePill.textContent = `答對 ${correctCount} / ${total}` + (answeredCount > 0 ? `（已作答 ${answeredCount} 題）` : '');
   els.btnMcShuffle.classList.toggle('active', state.mc.shuffled);
+  if (els.btnMcPhotoAdapt) {
+    els.btnMcPhotoAdapt.classList.toggle(
+      'active',
+      Boolean(state.settings.photoAutoCrop || state.settings.photoAdaptDark)
+    );
+  }
 
   els.mcJumpStrip.innerHTML = state.mc.order
     .map((qIdx, pos) => {
-      const item = MC_QUESTIONS[qIdx];
+      const item = all[qIdx];
       const ans = state.mc.answers[item.id];
       const cls = [
         'mc-jump-pill',
@@ -2398,13 +2682,7 @@ function renderMcStage() {
     els.mcDirections.classList.add('hidden');
   }
 
-  if (q.diagram) {
-    els.mcDiagramImg.src = q.diagram;
-    els.mcDiagramImg.alt = `Question ${q.id} Diagram`;
-    els.mcDiagramWrap.classList.remove('hidden');
-  } else {
-    els.mcDiagramWrap.classList.add('hidden');
-  }
+  renderMcDiagramAdaptive(q);
 
   els.mcQuestionText.textContent = q.question;
 
@@ -2459,17 +2737,28 @@ function renderMcStage() {
   els.btnMcNext.disabled = state.mc.idx >= total - 1;
 }
 
-function renderBioStage() {
+let bioPhotoSeq = 0;
+async function renderBioStage() {
   const diag = getActiveBioDiagram();
   const isXY = state.bio.mode === 'xy';
+  const seq = ++bioPhotoSeq;
 
   els.bioDiagramTabs.innerHTML = BIO_DIAGRAMS.map(
     (d) => `<button class="chip-btn ${d.id === diag.id ? 'active' : ''}" data-bio-id="${d.id}" type="button">${escapeHtml(d.title)}</button>`
   ).join('');
 
-  els.btnBioMode.textContent = isXY ? '隨機 X / Y 標識' : '遮擋全部部位';
+  els.btnBioMode.textContent = isXY ? '隨機 X / Y' : '遮擋全部';
   els.btnBioMode.classList.toggle('active', isXY);
   els.btnBioReroll.classList.toggle('hidden', !isXY);
+
+  const autoCrop = Boolean(state.settings.photoAutoCrop);
+  const adaptDark = Boolean(state.settings.photoAdaptDark);
+  if (els.btnBioPhotoAdapt) {
+    els.btnBioPhotoAdapt.classList.toggle('active', autoCrop || adaptDark);
+  }
+  if (els.bioCanvasWrap) {
+    els.bioCanvasWrap.classList.toggle('is-raw-photo', !autoCrop && !adaptDark);
+  }
 
   const targetParts = isXY
     ? state.bio.xyPins.map((p) => ({ ...diag.parts.find((pt) => pt.id === p.partId), label: p.label })).filter((p) => p.id)
@@ -2477,17 +2766,6 @@ function renderBioStage() {
 
   const allRevealed = targetParts.length > 0 && targetParts.every((p) => state.bio.revealedIds.has(p.id));
   els.btnBioReveal.textContent = allRevealed ? '全部遮擋' : '全部揭曉';
-
-  els.bioDiagramImg.src = diag.image;
-  els.bioDiagramImg.alt = diag.title;
-
-  els.bioPinsLayer.innerHTML = targetParts
-    .map((p) => {
-      const revealed = state.bio.revealedIds.has(p.id);
-      const pinText = isXY ? (revealed ? `${p.label}: ${p.name.split(' ')[0]}` : p.label) : (revealed ? p.name.split(' ')[0] : '???');
-      return `<button class="bio-pin ${revealed ? 'is-revealed' : 'is-occluded'}" data-part-id="${p.id}" style="left:${p.x}%;top:${p.y}%;" type="button">${escapeHtml(pinText)}</button>`;
-    })
-    .join('');
 
   els.bioQaPanel.innerHTML = targetParts
     .map((p) => {
@@ -2498,9 +2776,25 @@ function renderBioStage() {
             <span class="bio-qa-badge">${escapeHtml(p.label)}</span>
             <span class="bio-qa-name">${revealed ? escapeHtml(p.name) : '點擊揭曉部位與功能'}</span>
           </div>
-          ${revealed ? `<div class="bio-qa-fn">${escapeHtml(p.fn)}</div>` : '<div class="bio-qa-hidden">（已遮擋 — 點擊此卡或圖上標記揭曉）</div>'}
+          ${revealed ? `<div class="bio-qa-fn">${escapeHtml(p.fn)}</div>` : '<div class="bio-qa-hidden">點擊揭曉</div>'}
         </div>
       `;
+    })
+    .join('');
+
+  const theme = resolveTheme(state.settings.theme);
+  const { url, cropBox } = await processAdaptivePhoto(diag.image, { theme, autoCrop, adaptDark });
+  if (seq !== bioPhotoSeq) return;
+
+  els.bioDiagramImg.src = url;
+  els.bioDiagramImg.alt = diag.title;
+
+  els.bioPinsLayer.innerHTML = targetParts
+    .map((p) => {
+      const revealed = state.bio.revealedIds.has(p.id);
+      const mapped = remapPercentCoords(p.x, p.y, cropBox);
+      const pinText = isXY ? (revealed ? `${p.label}: ${p.name.split(' ')[0]}` : p.label) : (revealed ? p.name.split(' ')[0] : '???');
+      return `<button class="bio-pin ${revealed ? 'is-revealed' : 'is-occluded'}" data-part-id="${p.id}" style="left:${mapped.x}%;top:${mapped.y}%;" type="button">${escapeHtml(pinText)}</button>`;
     })
     .join('');
 }
@@ -2857,6 +3151,156 @@ function startSleepAudio() {
 // ============================================================================
 
 function bindEvents() {
+  if (els.btnModeStudy) {
+    els.btnModeStudy.addEventListener('click', () => {
+      if (state.viewMode === 'bio') closeBioMode();
+      else if (state.viewMode === 'mc') closeMcMode();
+      else if (state.viewMode === 'reader') exitReaderMode();
+    });
+  }
+
+  if (els.btnTools) {
+    els.btnTools.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = els.popoverTools.classList.contains('hidden');
+      closeAllPopovers();
+      if (willOpen) {
+        els.popoverTools.classList.remove('hidden');
+        els.btnTools.setAttribute('aria-expanded', 'true');
+      }
+    });
+  }
+
+  if (els.btnWallpaper) {
+    els.btnWallpaper.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = els.popoverWallpaper.classList.contains('hidden');
+      closeAllPopovers();
+      if (willOpen) {
+        els.popoverWallpaper.classList.remove('hidden');
+        els.btnWallpaper.setAttribute('aria-expanded', 'true');
+      }
+    });
+  }
+
+  if (els.popoverWallpaper) {
+    els.popoverWallpaper.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-wallpaper]');
+      if (!btn) return;
+      updateSettings({ wallpaper: btn.dataset.wallpaper });
+      closeWallpaperPopover();
+    });
+  }
+
+  const toggleSmartPhotoMode = () => {
+    const currentlyOn = Boolean(state.settings.photoAutoCrop || state.settings.photoAdaptDark);
+    const next = !currentlyOn;
+    updateSettings({ photoAutoCrop: next, photoAdaptDark: next });
+    showToast(next ? '已開啟圖片自動去背裁切與深色自適應' : '已切換回原始圖片顯示', 1800);
+  };
+
+  if (els.btnBioPhotoAdapt) {
+    els.btnBioPhotoAdapt.addEventListener('click', toggleSmartPhotoMode);
+  }
+  if (els.btnMcPhotoAdapt) {
+    els.btnMcPhotoAdapt.addEventListener('click', toggleSmartPhotoMode);
+  }
+
+  // Custom Photo MC Creator
+  const previewPendingMcPhoto = async (rawDataUrl) => {
+    state.pendingMcPhotoRaw = rawDataUrl || '';
+    if (!rawDataUrl) {
+      els.mcUploadPreview.classList.add('hidden');
+      els.mcUploadPreview.removeAttribute('src');
+      return;
+    }
+    const { url } = await processAdaptivePhoto(rawDataUrl, {
+      theme: resolveTheme(state.settings.theme),
+      autoCrop: Boolean(state.settings.photoAutoCrop),
+      adaptDark: Boolean(state.settings.photoAdaptDark)
+    });
+    els.mcUploadPreview.src = url;
+    els.mcUploadPreview.classList.remove('hidden');
+  };
+
+  if (els.btnMcAdd) {
+    els.btnMcAdd.addEventListener('click', () => {
+      state.pendingMcPhotoRaw = '';
+      els.mcUploadPreview.classList.add('hidden');
+      els.mcNewQuestion.value = '';
+      els.mcNewA.value = '';
+      els.mcNewWhyA.value = '';
+      els.mcNewB.value = '';
+      els.mcNewWhyB.value = '';
+      els.mcNewC.value = '';
+      els.mcNewWhyC.value = '';
+      els.mcNewD.value = '';
+      els.mcNewWhyD.value = '';
+      els.mcNewAnswer.value = 'A';
+      els.mcNewTopic.value = '';
+      openOverlay(els.modalMcAdd);
+    });
+  }
+
+  if (els.btnMcPickPhoto) {
+    els.btnMcPickPhoto.addEventListener('click', () => els.mcPhotoInput.click());
+  }
+
+  if (els.mcPhotoInput) {
+    els.mcPhotoInput.addEventListener('change', async () => {
+      const file = els.mcPhotoInput.files?.[0];
+      els.mcPhotoInput.value = '';
+      if (!file) return;
+      const optUrl = await fileToOptimizedDataUrl(file);
+      await previewPendingMcPhoto(optUrl);
+    });
+  }
+
+  if (els.btnMcSaveNew) {
+    els.btnMcSaveNew.addEventListener('click', async () => {
+      const question = els.mcNewQuestion.value.trim();
+      const a = els.mcNewA.value.trim();
+      const b = els.mcNewB.value.trim();
+      const c = els.mcNewC.value.trim();
+      const d = els.mcNewD.value.trim();
+      if (!question || !a || !b || !c || !d) {
+        showToast('請填寫題目與 A / B / C / D 四個選項');
+        return;
+      }
+      const id = `MC-${Date.now().toString().slice(-6)}`;
+      let diagramRef = '';
+      if (state.pendingMcPhotoRaw) {
+        diagramRef = `idb:${id}`;
+        await saveCardPhoto(diagramRef, state.pendingMcPhotoRaw);
+      }
+      const ans = els.mcNewAnswer.value || 'A';
+      const defaultWhy = (letter) => (letter === ans ? 'Correct.' : 'Incorrect.');
+      const newQ = {
+        id,
+        topic: els.mcNewTopic.value.trim() || '自訂圖片 MC',
+        tag: diagramRef ? 'Custom diagram' : 'Custom MC',
+        directions: '',
+        diagram: diagramRef,
+        question,
+        options: {
+          A: { text: a, why: els.mcNewWhyA.value.trim() || defaultWhy('A') },
+          B: { text: b, why: els.mcNewWhyB.value.trim() || defaultWhy('B') },
+          C: { text: c, why: els.mcNewWhyC.value.trim() || defaultWhy('C') },
+          D: { text: d, why: els.mcNewWhyD.value.trim() || defaultWhy('D') }
+        },
+        answer: ans
+      };
+      state.customMcQuestions.push(newQ);
+      saveCustomMcQuestions(state.customMcQuestions);
+      state.mc.order = [];
+      ensureMcOrder();
+      state.mc.idx = state.mc.order.length - 1;
+      closeOverlays();
+      openMcMode();
+      showToast('已新增圖片 MC 題目');
+    });
+  }
+
   els.btnSleepAudio.addEventListener('click', () => {
     if (state.sleepAudioActive) {
       stopSleepAudio();
@@ -2864,6 +3308,7 @@ function bindEvents() {
     } else {
       startSleepAudio();
     }
+    closeToolsPopover();
   });
   els.btnBio.addEventListener('click', () => {
     if (state.viewMode === 'bio') closeBioMode();
@@ -2907,7 +3352,8 @@ function bindEvents() {
   });
   els.btnMcShuffle.addEventListener('click', () => {
     state.mc.shuffled = !state.mc.shuffled;
-    const indices = MC_QUESTIONS.map((_, i) => i);
+    const all = getAllMcQuestions();
+    const indices = all.map((_, i) => i);
     state.mc.order = state.mc.shuffled ? indices.sort(() => Math.random() - 0.5) : indices;
     state.mc.idx = 0;
     renderMcStage();
@@ -3208,7 +3654,7 @@ function bindEvents() {
   // Flashcard & Occlusion interactions
   els.flashcard.addEventListener('click', (e) => {
     if (els.flashcard.dataset.justSwiped) return;
-    if (e.target.closest('button, .card-translation')) return;
+    if (e.target.closest('button, textarea, input, .card-translation, .typing-panel, .card-photo-wrap')) return;
 
     const mask = e.target.closest('.occlude-mask');
     if (mask) {
@@ -3220,6 +3666,147 @@ function bindEvents() {
     const sel = window.getSelection();
     if (sel && sel.toString().length > 0) return;
     flipCard();
+  });
+
+  // Follow-Along Copywork & Recall Typing Handlers
+  const setTypingModeActive = (next) => {
+    updateSettings({ typingMode: next });
+    const item = getCurrentItem();
+    if (!item) return;
+    if (next && !state.isFlipped) {
+      state.isFlipped = true;
+      els.flashcard.classList.add('is-flipped');
+      els.flashcard.setAttribute('aria-pressed', 'true');
+    }
+    syncTypingPanel(item.card, { focusInput: next });
+  };
+
+  if (els.btnTypeToggle) {
+    els.btnTypeToggle.addEventListener('click', () => {
+      setTypingModeActive(!state.settings.typingMode);
+      closeToolsPopover();
+    });
+  }
+
+  if (els.btnTypeFront) {
+    els.btnTypeFront.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setTypingModeActive(true);
+    });
+  }
+
+  if (els.btnTypeBack) {
+    els.btnTypeBack.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setTypingModeActive(!state.settings.typingMode);
+    });
+  }
+
+  if (els.btnTypingBlind) {
+    els.btnTypingBlind.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next = !state.settings.typingBlind;
+      updateSettings({ typingBlind: next });
+      refreshTypingProgress();
+      els.typingInput.focus();
+    });
+  }
+
+  if (els.btnTypingReset) {
+    els.btnTypingReset.addEventListener('click', (e) => {
+      e.stopPropagation();
+      els.typingInput.value = '';
+      refreshTypingProgress();
+      els.typingInput.focus();
+    });
+  }
+
+  if (els.typingInput) {
+    els.typingInput.addEventListener('compositionstart', () => {
+      state.typingComposing = true;
+    });
+    els.typingInput.addEventListener('compositionend', () => {
+      state.typingComposing = false;
+      refreshTypingProgress();
+    });
+    els.typingInput.addEventListener('input', () => {
+      refreshTypingProgress();
+    });
+    els.typingInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        els.typingInput.blur();
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey && !state.typingComposing) {
+        const res = refreshTypingProgress();
+        if (res.completed) {
+          e.preventDefault();
+          rateCurrentCard(3);
+        }
+      }
+    });
+  }
+
+  // Card Adaptive Photo Upload, Paste & Removal
+  const triggerCardPhotoPicker = (e) => {
+    e.stopPropagation();
+    els.cardPhotoInput.click();
+  };
+  if (els.btnPhotoFront) els.btnPhotoFront.addEventListener('click', triggerCardPhotoPicker);
+  if (els.btnPhotoBack) els.btnPhotoBack.addEventListener('click', triggerCardPhotoPicker);
+
+  if (els.cardPhotoInput) {
+    els.cardPhotoInput.addEventListener('change', async () => {
+      const file = els.cardPhotoInput.files?.[0];
+      els.cardPhotoInput.value = '';
+      const item = getCurrentItem();
+      if (!file || !item) return;
+      const dataUrl = await fileToOptimizedDataUrl(file);
+      await saveCardPhoto(item.card.id, dataUrl);
+      await renderCardPhoto(item.card);
+      showToast('已加入圖片（已自動去背裁切並適應深色模式）');
+    });
+  }
+
+  const removeCurrentCardPhoto = async (e) => {
+    e.stopPropagation();
+    const item = getCurrentItem();
+    if (!item) return;
+    delete item.card.image;
+    await deleteCardPhoto(item.card.id);
+    await renderCardPhoto(item.card);
+    showToast('已移除卡片圖片');
+  };
+  if (els.btnRemovePhotoFront) els.btnRemovePhotoFront.addEventListener('click', removeCurrentCardPhoto);
+  if (els.btnRemovePhotoBack) els.btnRemovePhotoBack.addEventListener('click', removeCurrentCardPhoto);
+
+  window.addEventListener('paste', async (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    let imgFile = null;
+    for (const it of items) {
+      if (it.type && it.type.startsWith('image/')) {
+        imgFile = it.getAsFile();
+        break;
+      }
+    }
+    if (!imgFile) return;
+
+    if (state.activeOverlay === els.modalMcAdd) {
+      e.preventDefault();
+      const optUrl = await fileToOptimizedDataUrl(imgFile);
+      await previewPendingMcPhoto(optUrl);
+      showToast('已貼上截圖並自動裁切白邊');
+    } else if (!state.activeOverlay && state.viewMode === 'study') {
+      const cur = getCurrentItem();
+      if (!cur) return;
+      e.preventDefault();
+      const optUrl = await fileToOptimizedDataUrl(imgFile);
+      await saveCardPhoto(cur.card.id, optUrl);
+      await renderCardPhoto(cur.card);
+      showToast('已貼上卡片圖片（自動去背裁切）');
+    }
   });
 
   const OCCLUSION_STEPS = [0.25, 0.38, 0.55, 0.75, 0.85, 0.95, 1.0];
@@ -3573,6 +4160,27 @@ function bindEvents() {
 
   // Settings Study, Occlusion & TTS bindings
   els.setTheme.addEventListener('change', () => updateSettings({ theme: els.setTheme.value }));
+  if (els.setWallpaper) {
+    els.setWallpaper.addEventListener('change', () => updateSettings({ wallpaper: els.setWallpaper.value }));
+  }
+  if (els.setTypingMode) {
+    els.setTypingMode.addEventListener('change', () => {
+      const next = els.setTypingMode.checked;
+      updateSettings({ typingMode: next });
+      const cur = getCurrentItem();
+      if (cur) syncTypingPanel(cur.card, { focusInput: false });
+    });
+  }
+  if (els.setPhotoAutocrop) {
+    els.setPhotoAutocrop.addEventListener('change', () => {
+      updateSettings({ photoAutoCrop: els.setPhotoAutocrop.checked });
+    });
+  }
+  if (els.setPhotoAdaptDark) {
+    els.setPhotoAdaptDark.addEventListener('change', () => {
+      updateSettings({ photoAdaptDark: els.setPhotoAdaptDark.checked });
+    });
+  }
   els.setRatingMode.addEventListener('change', () => updateSettings({ ratingMode: els.setRatingMode.value }));
   els.setFontSize.addEventListener('change', () => updateSettings({ fontSize: els.setFontSize.value }));
   els.setHideMastery.addEventListener('change', () => updateSettings({ hideMastery: els.setHideMastery.checked }));
@@ -3848,6 +4456,9 @@ function bindEvents() {
         e.preventDefault();
         rateCurrentCard(4);
       }
+    } else if (key === 'y') {
+      e.preventDefault();
+      if (els.btnTypeBack) els.btnTypeBack.click();
     } else if (key === 'o') {
       e.preventDefault();
       els.btnOcclusion.click();
@@ -3902,6 +4513,10 @@ function bindEvents() {
 // ============================================================================
 
 function init() {
+  initWallpaper(els.wallpaperCanvas, {
+    mode: state.settings.wallpaper || 'mist',
+    theme: resolveTheme(state.settings.theme)
+  });
   applySettingsToUI();
   bindEvents();
   setupTouchGestures();
